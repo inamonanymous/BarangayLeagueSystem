@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 from sqlalchemy import event
@@ -8,6 +8,7 @@ from app import create_app
 from app.application.players.services import PlayerService
 from app.application.rosters.policies import RosterPolicy
 from app.application.rosters.services import RosterService
+from app.domain.models.games import Game
 from app.domain.models.players import Player
 from app.domain.models.roles import Role
 from app.domain.models.rosters import Roster
@@ -16,6 +17,7 @@ from app.domain.models.season_sport_divisions import SeasonSportDivision
 from app.domain.models.season_sports import SeasonSport
 from app.domain.models.seasons import Season
 from app.domain.models.season_teams import SeasonTeam
+from app.domain.models.statistics import GameParticipant, PlayerGameStatistic, SportStatisticConfiguration, StatisticType
 from app.domain.models.users import User
 from app.extensions import db
 from app.infrastructure.database.roster_repository import RosterRepository
@@ -91,6 +93,63 @@ def player_payload(first_name="Alex", last_name="Rivera", birthdate="2010-03-10"
         "gender": "MALE",
         "address": "Puting Kahoy",
     }
+
+
+def test_player_season_stats_filter_by_season_sport(client):
+    login(client)
+    season = Season(name="Statistics Season", year=2026)
+    player = Player(first_name="Alex", middle_name="", last_name="Rivera",
+                    birthdate=date(2000, 1, 1), gender="MALE", address="Demo")
+    db.session.add_all([season, player])
+    db.session.flush()
+    sports = [SeasonSport(season_id=season.id, name=name) for name in ("Basketball", "Volleyball")]
+    db.session.add_all(sports)
+    db.session.flush()
+    for sport, team_name, stat_name, value in zip(
+        sports, ("Warriors", "Spikers"), ("Points", "Kills"), (20, 7)
+    ):
+        division = SeasonSportDivision(season_sport_id=sport.id, name="Senior", gender_policy="ANY",
+                                       minimum_roster_size=1, maximum_roster_size=15)
+        db.session.add(division)
+        db.session.flush()
+        team = SeasonTeam(season_sport_division_id=division.id, name=team_name, barangay="Demo")
+        opponent = SeasonTeam(season_sport_division_id=division.id, name=f"{team_name} Opponent", barangay="Demo")
+        db.session.add_all([team, opponent, SportStatisticConfiguration(season_sport_id=sport.id)])
+        db.session.flush()
+        stat = StatisticType(season_sport_id=sport.id, name=stat_name, abbreviation=stat_name,
+                             required=True, is_scoring=False)
+        game = Game(season_sport_division_id=division.id, home_team_id=team.id, away_team_id=opponent.id,
+                    venue="Court", venue_key="court", starts_at=datetime(2026, 1, 1, 10),
+                    ends_at=datetime(2026, 1, 1, 11), result_status="FINALIZED")
+        db.session.add_all([stat, game, Roster(season_team_id=team.id, player_id=player.id, jersey_number="1")])
+        db.session.flush()
+        participant = GameParticipant(game_id=game.id, team_id=team.id, player_id=player.id, status="PLAYED")
+        db.session.add(participant)
+        db.session.flush()
+        db.session.add(PlayerGameStatistic(participant_id=participant.id, statistic_type_id=stat.id, value=value))
+    db.session.commit()
+
+    url = f"/api/v1/players/{player.id}/season-stats?season_id={season.id}"
+    all_sports = client.get(url)
+    assert all_sports.status_code == 200
+    assert all_sports.get_json()["data"]["games_played"] == 2
+    assert all_sports.get_json()["data"]["stats"] == {"Points": 20.0, "Kills": 7.0}
+
+    for sport, team_name, stat_name, value in zip(
+        sports, ("Warriors", "Spikers"), ("Points", "Kills"), (20, 7)
+    ):
+        response = client.get(f"{url}&sport_id={sport.id}")
+        assert response.status_code == 200
+        data = response.get_json()["data"]
+        assert data["team_name"] == team_name
+        assert data["games_played"] == 1
+        assert data["stats"] == {stat_name: float(value)}
+        assert data["season_averages"] == {stat_name: float(value)}
+
+    empty = client.get(f"{url}&sport_id=99999")
+    assert empty.status_code == 200
+    assert empty.get_json()["data"]["games_played"] == 0
+    assert empty.get_json()["data"]["stats"] == {}
 
 
 def test_player_crud_uses_soft_archive_and_restore(client):

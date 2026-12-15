@@ -70,9 +70,11 @@ export interface ConfiguredDivision {
   id: number
   season_sport_id: number
   name: string
-  gender_policy: 'ANY' | 'MALE_ONLY' | 'FEMALE_ONLY' | 'MIXED'
+  gender_policy: 'ANY' | 'MALE_ONLY' | 'FEMALE_ONLY'
   minimum_roster_size: number
   maximum_roster_size: number
+  minimum_age_limit: number | null
+  maximum_age_limit: number | null
 }
 
 export interface SeasonConfiguration {
@@ -120,6 +122,8 @@ export type DivisionPayload = {
   gender_policy: ConfiguredDivision['gender_policy']
   minimum_roster_size: number
   maximum_roster_size: number
+  minimum_age_limit: number | null
+  maximum_age_limit: number | null
 }
 
 export async function createSeasonDivision(sportId: number, payload: DivisionPayload): Promise<ConfiguredDivision> {
@@ -402,4 +406,42 @@ export async function updateRosterEntry(teamId: number, rosterId: number, jersey
 
 export async function removePlayerFromRoster(teamId: number, rosterId: number): Promise<void> {
   await api.delete(`/season-teams/${teamId}/roster/${rosterId}`)
+}
+
+// Player Statistics API
+
+export interface PlayerSeasonStats {
+  player_id: number
+  player_name: string
+  season_id: number
+  season_name: string
+  season_year: number
+  team_id: number | null
+  team_name: string | null
+  games_played: number
+  stats: Record<string, number>  // stat_name -> total_value
+  season_averages: Record<string, number>  // stat_name -> average_per_game
+}
+
+export interface PlayerStatsConfiguration {
+  season_sport_id: number
+  displayed_stats: string[]  // stat_names to display
+  updated_at: string
+}
+
+export async function getPlayerSeasonStats(playerId: number, seasonId: number, sportId?: number): Promise<PlayerSeasonStats> {
+  const response = await api.get<ApiResponse<PlayerSeasonStats>>(`/players/${playerId}/season-stats`, {
+    params: { season_id: seasonId, sport_id: sportId },
+  })
+  return response.data.data
+}
+
+export async function getPlayerStatsConfiguration(seasonSportId: number): Promise<PlayerStatsConfiguration> {
+  const response = await api.get<ApiResponse<PlayerStatsConfiguration>>(`/season-sports/${seasonSportId}/player-stats-configuration`)
+  return response.data.data
+}
+
+export async function savePlayerStatsConfiguration(seasonSportId: number, displayedStats: string[]): Promise<PlayerStatsConfiguration> {
+  const response = await api.put<ApiResponse<PlayerStatsConfiguration>>(`/season-sports/${seasonSportId}/player-stats-configuration`, { displayed_stats: displayedStats })
+  return response.data.data
 }

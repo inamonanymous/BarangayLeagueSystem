@@ -35,7 +35,9 @@ class GameService(BaseService):
             self.repository.finalized_games(assignment_id),
         )
 
-    def result_game_for_update(self, game_id: int) -> tuple[GameSnapshot, DivisionSnapshot]:
+    def result_game_for_update(
+        self, game_id: int, *, score_entry: bool = False,
+    ) -> tuple[GameSnapshot, DivisionSnapshot]:
         game = self.repository.get_game_for_update(game_id)
         if game is None:
             raise LookupError("Game not found.")
@@ -43,15 +45,18 @@ class GameService(BaseService):
             self.repository.get_division_assignment(game.season_sport_division_id)
         )
         season = self.repository.get_season_for_update(assignment)
-        self.policy.validate_result_window(season, game, datetime.now())
+        self.policy.validate_result_window(season, game, datetime.now(), score_entry=score_entry)
         return game, assignment
 
     def save_result(self, game_id: int, home_score: int, away_score: int) -> GameData:
-        self.policy.validate_result_scores(home_score, away_score)
+        self.policy.validate_result_scores(home_score, away_score, allow_tie=True)
         with self.unit_of_work:
             self.repository.lock_schedule()
-            game, _ = self.result_game_for_update(game_id)
+            game, assignment = self.result_game_for_update(game_id, score_entry=True)
             self.policy.validate_result_editable(game)
+            configuration = self.statistics_repository.configuration(assignment.season_sport_id)
+            if any(stat["is_scoring"] for stat in configuration["types"]):
+                raise ValueError("Edit player statistics to update the game scores.")
             result = self.repository.save_result(game_id, home_score, away_score)
         return result
 

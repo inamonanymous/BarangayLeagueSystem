@@ -128,3 +128,23 @@ def archive_player(player_id: int):
     except LookupError as exc:
         return error_response(str(exc), status_code=404)
     return success_response("Player archived.", player)
+
+
+@players_bp.get("/<int:player_id>/season-stats")
+@admin_required
+def get_player_season_stats(player_id: int):
+    """Get aggregated player statistics for a specific season, optionally filtered by sport."""
+    season_id = request.args.get("season_id", type=int)
+    sport_id = request.args.get("sport_id", type=int)
+    
+    if not season_id:
+        return error_response("season_id query parameter is required.", status_code=400)
+    
+    try:
+        stats = PlayerService().get_player_season_stats(player_id, season_id, sport_id)
+    except LookupError as exc:
+        return error_response(str(exc), status_code=404)
+    except ValueError as exc:
+        return error_response(str(exc), status_code=400)
+    
+    return success_response("Player season statistics retrieved.", stats)

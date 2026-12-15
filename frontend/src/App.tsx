@@ -7,6 +7,7 @@ import SeasonsPage from './features/seasons/SeasonsPage'
 import SeasonConfigurationPage from './features/seasons/SeasonConfigurationPage'
 import GameDetailsPage from './features/seasons/GameDetailsPage'
 import PlayersPage from './features/players/PlayersPage'
+import PlayerStatsPage from './features/players/PlayerStatsPage'
 
 function App() {
   return (
@@ -19,6 +20,7 @@ function App() {
         <Route path="/seasons/:seasonId/divisions/:divisionId/games/:gameId" element={<GameDetailsPage />} />
         <Route path="/users/new" element={<AddUserPage />} />
         <Route path="/players" element={<PlayersPage />} />
+        <Route path="/players/:playerId/stats" element={<PlayerStatsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

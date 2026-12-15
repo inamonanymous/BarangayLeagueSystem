@@ -58,19 +58,23 @@ class GamePolicy(BasePolicy):
         if new_start <= now:
             raise ValueError("The new start time must be in the future.")
 
-    def validate_result_window(self, season: SeasonSnapshot | None, game: GameSnapshot, now: datetime) -> None:
+    def validate_result_window(
+        self, season: SeasonSnapshot | None, game: GameSnapshot, now: datetime, *, score_entry: bool = False,
+    ) -> None:
         if season is None:
             raise LookupError("Season not found for division assignment.")
         if season.season_status != "ONGOING":
             raise ValueError("Game results can only be changed while the season is Ongoing.")
-        if game.ends_at > now:
+        if score_entry and game.starts_at > now:
+            raise ValueError("Game scores can only be entered at or after the scheduled start.")
+        if not score_entry and game.ends_at > now:
             raise ValueError("Game results can only be entered after the scheduled end.")
 
-    def validate_result_scores(self, home_score: int, away_score: int) -> None:
+    def validate_result_scores(self, home_score: int, away_score: int, *, allow_tie: bool = False) -> None:
         if (type(home_score) is not int or type(away_score) is not int
                 or not 0 <= home_score <= 2147483647 or not 0 <= away_score <= 2147483647):
             raise ValueError("Scores must be non-negative whole numbers within the supported range.")
-        if home_score == away_score:
+        if not allow_tie and home_score == away_score:
             raise ValueError("Final scores must have a winner; include overtime in the score.")
 
     def validate_result_editable(self, game: GameSnapshot) -> None:

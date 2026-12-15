@@ -15,7 +15,7 @@ This file separates the documented Version 1 target from what is currently imple
 | Season Teams | Public list; Administrator-only registration, update, and soft archive/restore. Archive/restore require Registration status, and restore also requires an open registration window and no conflicting active-team roster assignments. Duplicate names are blocked per division, including archived teams. |
 | Players and Rosters | Administrator Player profile create/read/update/archive/restore; roster list/add/jersey update/remove. Seasons may require adult voter verification, using year-specific player IDs and one verification per season. Player profiles remain when roster links are removed. |
 | Game scheduling | Administrators create games for active teams in an Ongoing season and reschedule them before their start; public division listings show local start/end times and free-text venues. A serialized write prevents overlapping team or venue bookings. |
-| Results and standings | Administrators and Encoders enter scores after the scheduled end during Ongoing; Administrators finalize or reopen with a reason. Finalized games determine division win/loss standings. |
+| Results and standings | Administrators and Encoders enter scores or player statistics from the scheduled start during Ongoing; configured scoring statistics determine scores. Administrators finalize after the scheduled end or reopen with a reason. Finalized games determine division win/loss standings. |
 | Game statistics | Administrators configure required/optional statistics per season sport; Administrators and Encoders record Played/DNP and player statistics. Finalization checks completeness and optional score reconciliation. |
 | Frontend | Login, dashboard, Add User, Players, and a season workspace with separate setup, teams, schedule, results and standings sections, plus game details. Selected data uses a one-minute freshness period and can be manually refreshed. |
 | Database migrations | Roles/legacy user-role conversion, Seasons, seasonal configuration, SeasonTeam, Player, Roster, eligibility, archive fields, games, and schedule lock. |
@@ -30,9 +30,12 @@ The remaining tables in the Version 1 database design are targets, not implement
 
 The result lifecycle is `SCHEDULED` → `FOR_ENCODING` → `FINALIZED`. Only
 Administrators finalize or reopen; Administrators and Encoders can enter
-non-negative whole-number scores for games whose scheduled end has passed.
-Results can be changed only while the season is Ongoing. Scores must identify
-a winner, including any overtime; overtime periods are not recorded separately.
+non-negative whole-number scores from the scheduled start for sports without a
+scoring statistic. When one is configured, saving statistics determines the scores
+instead. Tied draft scores
+are allowed, but finalization requires the scheduled end to have passed and
+scores that identify a winner, including any overtime. Results can be changed
+only while the season is Ongoing; overtime periods are not recorded separately.
 Reopening requires a reason and saves the previous scores, finalizer, reopening
 user and timestamps. Reopened games stop counting until finalized again.
 
@@ -59,10 +62,15 @@ no scoring statistic, player statistics do not determine the winner: the
 official game score does. Definitions are locked once any participant status
 or team points are saved for a game in that sport.
 
-Administrators and Encoders can save partial statistics after the scheduled
-game end while the season is Ongoing. They mark every rostered player Played
+Administrators and Encoders can save partial statistics from the scheduled
+game start while the season is Ongoing, without first entering scores. They mark every rostered player Played
 or DNP; DNP players cannot have values. Values are decimals with at most two
-fractional digits; scoring values and team points cannot be negative.
+fractional digits; scoring values must be non-negative whole numbers, and team
+points cannot be negative. Saving a configured scoring statistic updates both
+game scores from Played players' entered values plus enabled team points; missing
+values and team points count as zero in the provisional score. Games without a
+scoring statistic retain separately entered scores. Existing fractional scoring
+values must be corrected to whole numbers before saving edited statistics.
 Finalization requires a configured sport, a Played or DNP status for every
 rostered player, at least one Played player per team, and every required value
 for each Played player. If score matching is enabled, player scoring values

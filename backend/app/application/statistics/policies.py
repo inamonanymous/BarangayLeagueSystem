@@ -75,8 +75,22 @@ class StatisticsPolicy:
                         raise ValueError("Statistic values must have at most two decimals and fit the supported range.")
                     if definitions[key]["is_scoring"] and value < 0:
                         raise ValueError("The scoring statistic cannot be negative.")
+                    if definitions[key]["is_scoring"] and value != value.to_integral_value():
+                        raise ValueError("The scoring statistic must be a whole number.")
         if not any_data:
             raise ValueError("Enter at least one player status or team points before saving.")
+
+    def draft_scores(self, expected: GameStatistics, teams: list[TeamStatisticsInput]) -> dict[int, int] | None:
+        scoring = next((str(item["id"]) for item in expected["configuration"]["types"] if item["is_scoring"]), None)
+        if scoring is None:
+            return None
+        return {
+            team["team_id"]: (team["team_points"] or 0) + sum(
+                int(Decimal(player["values"].get(scoring, "0")))
+                for player in team["players"] if player["status"] == "PLAYED"
+            )
+            for team in teams
+        }
 
     def validate_finalization(self, game: GameSnapshot, data: GameStatistics) -> None:
         config = data["configuration"]

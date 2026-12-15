@@ -8,11 +8,23 @@ class SeasonTeamConflictError(ValueError):
 
 
 class TeamPolicy(BasePolicy):
+    def validate_team_editable(self, is_archived: bool) -> None:
+        """Reject edits to archived teams."""
+        if is_archived:
+            raise ValueError("Archived teams cannot be edited.")
+
+    def validate_team_name_available(self, name_exists: bool) -> None:
+        """Reject a team name already used in its division, including archived teams."""
+        if name_exists:
+            raise SeasonTeamConflictError("A team with that name already exists in this division.")
+
     def validate_archive_status(self, season_status: str) -> None:
+        """Allow team archive changes only during Registration."""
         if season_status != "REGISTRATION":
             raise ValueError("Teams can only be archived or restored while the season is in Registration.")
 
     def validate_restore_conflicts(self, conflicts: list[tuple[int, str, int, str]]) -> None:
+        """Reject restoration when roster players conflict with another active team."""
         if conflicts:
             details = "; ".join(
                 f"{player_name} (player #{player_id}) on {team_name} (team #{team_id})"
@@ -24,6 +36,7 @@ class TeamPolicy(BasePolicy):
             )
 
     def normalize_text(self, value: str, field_name: str, max_length: int) -> str:
+        """Trim and validate a required team text field."""
         normalized = value.strip() if isinstance(value, str) else ""
         if not normalized:
             raise ValueError(f"{field_name} is required.")
@@ -37,6 +50,7 @@ class TeamPolicy(BasePolicy):
         field_name: str,
         max_length: int,
     ) -> str | None:
+        """Trim an optional team text field and enforce its maximum length."""
         if value is None or not value.strip():
             return None
         normalized = value.strip()
@@ -52,6 +66,7 @@ class TeamPolicy(BasePolicy):
         registration_end_date: date | None,
         registered_on: date,
     ) -> None:
+        """Validate season status and registration dates for a team write."""
         if season_status != "REGISTRATION":
             raise ValueError("Teams can only register while the season is in Registration.")
         if (registration_start_date is None) != (registration_end_date is None):

@@ -163,6 +163,64 @@ def write_stats(client, game_id, stat_id, scores):
     return client.put(f"/api/v1/games/{game_id}/statistics", json={"teams": teams})
 
 
+def test_live_statistics_update_score_and_reject_manual_score(context, monkeypatch):
+    client, _, assignments, teams = context
+    login(client)
+    stat_id = configure_statistics(client, assignments[0].season_sport_id, team_points=True)
+    add_stat_rosters(teams[:2])
+    game_id = client.post(f"/api/v1/season-sport-divisions/{assignments[0].id}/games", json=payload(teams)).get_json()["data"]["id"]
+
+    class FrozenDatetime(datetime):
+        current = datetime(2027, 1, 3, 9, 59, 59)
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.current
+
+    monkeypatch.setattr("app.application.games.services.datetime", FrozenDatetime)
+    data = client.get(f"/api/v1/games/{game_id}/statistics").get_json()["data"]
+    entries = [{"team_id": team["team_id"], "team_points": 1 if index == 0 else None,
+                "players": [{"player_id": player["player_id"], "status": "PLAYED" if index == 0 else None,
+                             "values": {str(stat_id): "7"} if index == 0 else {}}
+                            for player in team["players"]]}
+               for index, team in enumerate(data["teams"])]
+    url = f"/api/v1/games/{game_id}/statistics"
+    assert client.put(url, json={"teams": entries}).status_code == 400
+    FrozenDatetime.current = datetime(2027, 1, 3, 10)
+    assert client.put(url, json={"teams": entries}).status_code == 200
+    game = db.session.get(Game, game_id)
+    db.session.refresh(game)
+    assert (game.home_score, game.away_score, game.result_status) == (8, 0, "FOR_ENCODING")
+    assert client.put(f"/api/v1/games/{game_id}/result", json={"home_score": 99, "away_score": 2}).status_code == 400
+    entries[0]["players"][0]["values"][str(stat_id)] = "7.5"
+    assert client.put(url, json={"teams": entries}).status_code == 400
+    db.session.refresh(game)
+    assert (game.home_score, game.away_score) == (8, 0)
+    entries[0]["players"][0]["values"][str(stat_id)] = "9"
+    entries[0]["team_points"] = 2147483647
+    assert client.put(url, json={"teams": entries}).status_code == 400
+    entries[0]["team_points"] = 1
+    entries[1]["players"][0]["status"] = "PLAYED"
+    entries[1]["players"][0]["values"] = {str(stat_id): "10"}
+    original_save = GameRepository.save_result
+
+    def fail_score_save(self, game_id, home_score, away_score):
+        raise RuntimeError("Score write failed")
+
+    monkeypatch.setattr(GameRepository, "save_result", fail_score_save)
+    with pytest.raises(RuntimeError, match="Score write failed"):
+        client.put(url, json={"teams": entries})
+    db.session.refresh(game)
+    assert (game.home_score, game.away_score) == (8, 0)
+    saved = client.get(url).get_json()["data"]
+    assert saved["teams"][0]["players"][0]["values"][str(stat_id)] == "7.00"
+    monkeypatch.setattr(GameRepository, "save_result", original_save)
+    assert client.put(url, json={"teams": entries}).status_code == 200
+    db.session.refresh(game)
+    assert (game.home_score, game.away_score) == (10, 10)
+    assert client.post(f"/api/v1/games/{game_id}/finalize").status_code == 400
+
+
 def test_result_lifecycle_standings_and_reopening_history(context, result_clock):
     client, season, assignments, teams = context
     login(client)
@@ -176,7 +234,12 @@ def test_result_lifecycle_standings_and_reopening_history(context, result_clock)
     client.post("/api/v1/auth/logout")
     assert client.put(f"/api/v1/games/{game_id}/result", json={"home_score": 85, "away_score": 80}).status_code == 401
     login(client, "encoder")
-    assert client.put(f"/api/v1/games/{game_id}/result", json={"home_score": 80, "away_score": 80}).status_code == 400
+    assert client.put(f"/api/v1/games/{game_id}/result", json={"home_score": 80, "away_score": 80}).status_code == 200
+    login(client)
+    tied_final = client.post(f"/api/v1/games/{game_id}/finalize")
+    assert tied_final.status_code == 400
+    assert "winner" in tied_final.get_json()["message"]
+    login(client, "encoder")
     assert client.put(f"/api/v1/games/{game_id}/result", json={"home_score": 85, "away_score": 80}).status_code == 200
     assert client.get(standings_url).get_json()["data"] == initial
     assert client.post(f"/api/v1/games/{game_id}/finalize").status_code == 403
@@ -197,8 +260,7 @@ def test_result_lifecycle_standings_and_reopening_history(context, result_clock)
     assert (history.reason, history.home_score, history.away_score) == ("Score sheet correction", 85, 80)
     assert history.reopened_by == history.finalized_by and history.finalized_at is not None
     assert client.get(standings_url).get_json()["data"] == initial
-    assert client.put(f"/api/v1/games/{game_id}/result", json={"home_score": 70, "away_score": 90}).status_code == 200
-    assert client.post(f"/api/v1/games/{game_id}/finalize").status_code == 400
+    assert client.put(f"/api/v1/games/{game_id}/result", json={"home_score": 70, "away_score": 90}).status_code == 400
     assert write_stats(client, game_id, stat_id, (70, 90)).status_code == 200
     assert client.post(f"/api/v1/games/{game_id}/finalize").status_code == 200
     standings = {row["team_id"]: row for row in client.get(standings_url).get_json()["data"]}
@@ -223,10 +285,11 @@ def test_statistics_dnp_matching_and_locked_configuration(context, result_clock)
                    for p in team["players"]]
         if len(players) > 1:
             players[1] = {"player_id": players[1]["player_id"], "status": "DNP", "values": {}}
-        payload_teams.append({"team_id": team["team_id"], "team_points": 0, "players": players})
+        payload_teams.append({"team_id": team["team_id"], "team_points": None, "players": players})
     assert client.put(f"/api/v1/games/{game_id}/statistics", json={"teams": payload_teams}).status_code == 200
     assert client.post(f"/api/v1/games/{game_id}/finalize").status_code == 400
     payload_teams[0]["team_points"] = 1
+    payload_teams[1]["team_points"] = 0
     assert client.put(f"/api/v1/games/{game_id}/statistics", json={"teams": payload_teams}).status_code == 200
     config_url = f"/api/v1/season-sports/{assignments[0].season_sport_id}/statistics-configuration"
     assert client.get(config_url).get_json()["data"]["locked"] is True
@@ -242,10 +305,13 @@ def test_statistics_optional_score_matching_supports_objective_games(context, re
     login(client)
     game = client.post(f"/api/v1/season-sport-divisions/{assignments[0].id}/games", json=payload(teams)).get_json()["data"]
     game_id = game["id"]
-    assert client.put(f"/api/v1/games/{game_id}/result", json={"home_score": 1, "away_score": 2}).status_code == 200
     stat_id = configure_statistics(client, assignments[0].season_sport_id, scoring=False)
     add_stat_rosters(teams[:2])
     assert write_stats(client, game_id, stat_id, (45, 30)).status_code == 200
+    game = db.session.get(Game, game_id)
+    db.session.refresh(game)
+    assert (game.home_score, game.away_score) == (None, None)
+    assert client.put(f"/api/v1/games/{game_id}/result", json={"home_score": 1, "away_score": 2}).status_code == 200
     assert client.post(f"/api/v1/games/{game_id}/finalize").status_code == 200
     rows = {r["team_id"]: r for r in client.get(f"/api/v1/season-sport-divisions/{assignments[0].id}/standings").get_json()["data"]}
     assert rows[teams[1].id]["wins"] == 1
@@ -286,7 +352,6 @@ def test_statistics_permissions_validation_and_partial_entries(context, result_c
     points, assists = [str(item["id"]) for item in result.get_json()["data"]["types"]]
     add_stat_rosters(teams[:2])
     game_id = client.post(f"/api/v1/season-sport-divisions/{assignments[0].id}/games", json=payload(teams)).get_json()["data"]["id"]
-    assert client.put(f"/api/v1/games/{game_id}/result", json={"home_score": 8, "away_score": 3}).status_code == 200
     data = client.get(f"/api/v1/games/{game_id}/statistics").get_json()["data"]
     entries = [{"team_id": t["team_id"], "team_points": None, "players": [
         {"player_id": p["player_id"], "status": "PLAYED", "values": {points: score}}
@@ -332,13 +397,29 @@ def test_statistics_migration_preserves_finalized_results():
     engine.dispose()
 
 
-def test_result_cannot_be_entered_before_game_end(context, reschedule_clock):
+def test_score_entry_starts_at_game_start_but_finalization_waits_for_end(context, monkeypatch):
     client, _, assignments, teams = context
     login(client)
     game = client.post(f"/api/v1/season-sport-divisions/{assignments[0].id}/games", json=payload(teams)).get_json()["data"]
-    response = client.put(f"/api/v1/games/{game['id']}/result", json={"home_score": 5, "away_score": 4})
+
+    class FrozenDatetime(datetime):
+        current = datetime(2027, 1, 3, 9, 59, 59)
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.current
+
+    monkeypatch.setattr("app.application.games.services.datetime", FrozenDatetime)
+    url = f"/api/v1/games/{game['id']}/result"
+    response = client.put(url, json={"home_score": 0, "away_score": 0})
     assert response.status_code == 400
-    assert response.get_json()["message"] == "Game results can only be entered after the scheduled end."
+    assert response.get_json()["message"] == "Game scores can only be entered at or after the scheduled start."
+    FrozenDatetime.current = datetime(2027, 1, 3, 10)
+    assert client.put(url, json={"home_score": 0, "away_score": 0}).status_code == 200
+    assert client.put(url, json={"home_score": 5, "away_score": 4}).status_code == 200
+    assert client.post(f"/api/v1/games/{game['id']}/finalize").get_json()["message"] == (
+        "Game results can only be entered after the scheduled end."
+    )
 
 
 def test_standings_head_to_head_multiteam_and_unplayed():

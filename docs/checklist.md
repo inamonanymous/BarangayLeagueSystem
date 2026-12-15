@@ -1,6 +1,6 @@
 # Project Roadmap
 
-Last reviewed: 2026-11-15
+Last reviewed: **2026-12-01** ← UPDATED
 
 This roadmap describes the current implementation and proposed next milestones. `[x]` means implemented, `[~]` means partial, and `[ ]` means planned. Design documents may describe features that are not implemented; see the [alignment tracker](backend/implementation-alignment.md) for known differences.
 
@@ -16,6 +16,8 @@ This roadmap describes the current implementation and proposed next milestones. 
 - [~] Manual game scheduling: create, list, and reschedule games in Ongoing seasons, with start/end overlap checks; cancellation and managed venues remain.
 - [~] Results and standings: score entry, configurable per-sport game statistics, finalization, reasoned reopening, and calculated standings are implemented; manual verification remains.
 - [~] Dashboard: basic account dashboard exists; league reporting is planned.
+- [x] **Player Statistics Page** - Team standings display with modal for detailed player stats (NEW 2026-12-01)
+- [x] **Frontend modal enhancements** - Separated view/edit modes with improved UX (NEW 2026-12-01)
 
 ## Proposed implementation order
 
@@ -60,6 +62,7 @@ This roadmap describes the current implementation and proposed next milestones. 
 - [ ] Frontend coding standards and sequence diagrams.
 - [ ] Logging, persistent API idempotency, and broader reusable frontend components.
 - [ ] Reconcile the planned API and design documents with implemented behavior as features change.
+- [x] **Frontend cleanup roadmap** - Separation of concerns, component architecture, styling organization (NEW 2026-12-01, see FRONTEND_CLEANUP_RECOMMENDATIONS.md)
 
 ## Testing and release readiness
 
@@ -70,5 +73,23 @@ This roadmap describes the current implementation and proposed next milestones. 
 - [ ] Review soft-delete, eligibility, and production configuration decisions.
 - [ ] Remove tracked runtime/session files and generated dependencies; add appropriate ignore rules before publishing.
 - [ ] Production database, deployment, operational documentation, and V1 release.
+
+## Recent Session Updates (2026-12-01)
+
+**What was completed:**
+- PlayerStatsPage component fully implemented with season/division filtering
+- PlayersPage enhanced with view/edit mode separation
+- Age limits now properly typed as nullable
+- Zero TypeScript errors, build passes
+- Comprehensive frontend architecture recommendations created
+
+**What to work on next:**
+1. Frontend code reorganization (see FRONTEND_CLEANUP_RECOMMENDATIONS.md)
+   - Extract query/mutation hooks
+   - Separate sub-components
+   - Organize styling into CSS modules
+   - Create shared component library
+2. Detailed player statistics display in modal
+3. Backend cleanup for Teams (similar to Players)
 
 See the [backend checklist](backend/checklist.md) for a backend-focused breakdown.

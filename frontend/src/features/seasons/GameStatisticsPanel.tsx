@@ -12,6 +12,7 @@ interface Props {
   awayTeamId: number
   canEdit: boolean
   onEditingChange: (editing: boolean) => void
+  onSaved: () => Promise<void>
 }
 
 interface StatisticsFilterRow {
@@ -87,7 +88,7 @@ function PlayerTotalsRow({ players, types }: {
   </tr></tfoot>
 }
 
-function GameStatisticsPanel({ gameId, homeTeamId, awayTeamId, canEdit, onEditingChange }: Props) {
+function GameStatisticsPanel({ gameId, homeTeamId, awayTeamId, canEdit, onEditingChange, onSaved }: Props) {
   const client = useQueryClient()
   const key = ['game-statistics', gameId] as const
   const [open, setOpen] = useState(true)
@@ -114,6 +115,7 @@ function GameStatisticsPanel({ gameId, homeTeamId, awayTeamId, canEdit, onEditin
       await Promise.all([
         client.invalidateQueries({ queryKey: key }),
         client.invalidateQueries({ queryKey: ['sport-statistics-configuration'] }),
+        onSaved(),
       ])
     },
   })
@@ -129,7 +131,7 @@ function GameStatisticsPanel({ gameId, homeTeamId, awayTeamId, canEdit, onEditin
       {open && query.isError ? <p role="alert">Could not load player statistics.</p> : null}
       {open && query.data ? <>
         {!query.data.configuration.types.length ? <p>No sport statistics configured. An Administrator must configure them before finalization.</p> : null}
-        {query.data.configuration.types.length ? <p className="muted-help">Player totals add entered values for players marked Played. Partial totals have missing or invalid values, or unmarked players. Unattributed team points are separate.</p> : null}
+        {query.data.configuration.types.length ? <p className="muted-help">Player totals add entered values for players marked Played. Partial totals have missing or invalid values, or unmarked players. Unattributed team points are separate. When a scoring statistic is configured, saving updates the score using entered values and team points; missing values count as zero until entered.</p> : null}
         {draft ? (
           <form className="box-score-form" noValidate onChangeCapture={() => setValidationError('')} onSubmit={(event) => {
             event.preventDefault()
@@ -211,7 +213,7 @@ function GameStatisticsPanel({ gameId, homeTeamId, awayTeamId, canEdit, onEditin
                                 <option value="">Not marked</option><option value="PLAYED">Played</option><option value="DNP">DNP</option>
                               </select></td>
                               {query.data.configuration.types.map((stat) => <td key={stat.id}>
-                                {player.status === 'PLAYED' ? <input type="number" step="0.01" min={stat.is_scoring ? '0' : undefined}
+                                {player.status === 'PLAYED' ? <input type="number" step={stat.is_scoring ? '1' : '0.01'} min={stat.is_scoring ? '0' : undefined}
                                   aria-label={`${stat.name}${stat.required ? ' (required)' : ''} for ${playerName}`} data-stat-name={stat.name}
                                   value={player.values[String(stat.id)] ?? ''} onChange={(event) => updatePlayer({
                                     ...player, values: { ...player.values, [String(stat.id)]: event.target.value },

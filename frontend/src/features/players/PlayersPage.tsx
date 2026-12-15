@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { AxiosError } from 'axios'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createPlayer, getPlayers, getPlayerVoterIds, savePlayerVoterId, setPlayerArchived, updatePlayer, type Player } from '../../shared/api/seasons'
@@ -58,12 +59,14 @@ function VoterIds({ player, onSavingChange }: { player: Player; onSavingChange: 
   </section>
 }
 
-function PlayerModal({ player, onClose, refreshPlayers }: {
+function PlayerModal({ player, onClose, refreshPlayers, mode }: {
   player: Player
   onClose: () => void
+  mode: 'view' | 'edit'
   refreshPlayers: (includeRosters?: boolean) => Promise<unknown>
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const readOnly = player.is_archived || mode === 'view'
   const [draft, setDraft] = useState(player)
   const [voterSaving, setVoterSaving] = useState(false)
   const update = useMutation({
@@ -90,27 +93,30 @@ function PlayerModal({ player, onClose, refreshPlayers }: {
   const busy = update.isPending || voterSaving
   return <dialog ref={dialogRef} className="player-modal" aria-labelledby="player-modal-title"
     onCancel={(event) => { event.preventDefault(); if (!busy) onClose() }}>
+    <p>{mode === 'view' ? 'Viewing player details' : 'Editing player profile'}</p>
     <div className="player-modal__header">
-      <h2 id="player-modal-title">{player.is_archived ? 'Player details' : 'Edit player'}: {player.first_name} {player.last_name}</h2>
+      <h2 id="player-modal-title">
+        {readOnly ? 'Player details' : 'Edit player'}: {player.first_name} {player.last_name}
+      </h2>
       <button type="button" disabled={busy} onClick={onClose} aria-label="Close player details">Close</button>
     </div>
     {player.is_archived ? <p>This player is archived. Restore the profile to edit it or change voter IDs.</p> : null}
     <form className="player-modal__form" onChange={() => { if (update.isSuccess) update.reset() }}
       onSubmit={(event) => { event.preventDefault(); update.mutate() }}>
       <label>First name
-        <input required maxLength={100} disabled={player.is_archived} value={draft.first_name} onChange={(event) => setDraft({ ...draft, first_name: event.target.value })} />
+        <input required maxLength={100} disabled={readOnly} value={draft.first_name} onChange={(event) => setDraft({ ...draft, first_name: event.target.value })} />
       </label>
       <label>Middle name
-        <input maxLength={100} disabled={player.is_archived} value={draft.middle_name ?? ''} onChange={(event) => setDraft({ ...draft, middle_name: event.target.value || null })} />
+        <input maxLength={100} disabled={readOnly} value={draft.middle_name ?? ''} onChange={(event) => setDraft({ ...draft, middle_name: event.target.value || null })} />
       </label>
       <label>Last name
-        <input required maxLength={100} disabled={player.is_archived} value={draft.last_name} onChange={(event) => setDraft({ ...draft, last_name: event.target.value })} />
+        <input required maxLength={100} disabled={readOnly} value={draft.last_name} onChange={(event) => setDraft({ ...draft, last_name: event.target.value })} />
       </label>
       <label>Birthdate
-        <input required type="date" disabled={player.is_archived} value={draft.birthdate} onChange={(event) => setDraft({ ...draft, birthdate: event.target.value })} />
+        <input required type="date" disabled={readOnly} value={draft.birthdate} onChange={(event) => setDraft({ ...draft, birthdate: event.target.value })} />
       </label>
       <label>Gender
-        <select required disabled={player.is_archived} value={draft.gender} onChange={(event) => setDraft({ ...draft, gender: event.target.value })}>
+        <select required disabled={readOnly} value={draft.gender} onChange={(event) => setDraft({ ...draft, gender: event.target.value })}>
           <option value="">Select gender</option>
           <option value="male">Male</option>
           <option value="female">Female</option>
@@ -118,9 +124,13 @@ function PlayerModal({ player, onClose, refreshPlayers }: {
         </select>
       </label>
       <label className="player-modal__address">Address
-        <input required maxLength={1000} disabled={player.is_archived} value={draft.address} onChange={(event) => setDraft({ ...draft, address: event.target.value })} />
+        <input required maxLength={1000} disabled={readOnly} value={draft.address} onChange={(event) => setDraft({ ...draft, address: event.target.value })} />
       </label>
-      {!player.is_archived ? <button type="submit" disabled={busy}>{update.isPending ? 'Saving...' : 'Save profile'}</button> : null}
+      {!readOnly ? (
+        <button type="submit" disabled={busy}>
+          {update.isPending ? 'Saving...' : 'Save profile'}
+        </button>
+      ) : null}
     </form>
     {update.isError ? <p role="alert">{errorMessage(update.error)}</p> : null}
     {update.isSuccess ? <p role="status">Player profile saved.</p> : null}
@@ -129,6 +139,7 @@ function PlayerModal({ player, onClose, refreshPlayers }: {
 }
 
 function PlayersPage() {
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { data: currentUser, isPending: userPending } = useCurrentUser()
   const [includeArchived, setIncludeArchived] = useState(false)
@@ -138,7 +149,8 @@ function PlayersPage() {
   const [birthdate, setBirthdate] = useState('')
   const [gender, setGender] = useState('')
   const [address, setAddress] = useState('')
-  const [editingPlayer, setEditingPlayer] = useState<Player | null>(null)
+  const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null)
+  const [playerModalMode, setPlayerModalMode] = useState<'view' | 'edit'>('view')
   const [voterYear, setVoterYear] = useState(String(new Date().getFullYear()))
   const [voterNumber, setVoterNumber] = useState('')
   const [error, setError] = useState('')
@@ -272,8 +284,46 @@ function PlayersPage() {
                 <td style={{ padding: '0.65rem' }}>{player.is_archived ? 'Archived' : 'Active'}</td>
                 <td style={{ padding: '0.65rem' }}>
                   <div style={{ display: 'flex', gap: '0.4rem' }}>
-                    <button type="button" onClick={() => setEditingPlayer(player)}>{player.is_archived ? 'View' : 'Edit'}</button>
-                    <button type="button" disabled={archiveMutation.isPending} onClick={() => archiveMutation.mutate({ playerId: player.id, archived: !player.is_archived })}>{player.is_archived ? 'Restore' : 'Archive'}</button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedPlayer(player)
+                        setPlayerModalMode('view')
+                      }}
+                    >
+                      View
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/players/${player.id}/stats`)}
+                      title="View player statistics"
+                    >
+                      Stats
+                    </button>
+
+                    {!player.is_archived ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedPlayer(player)
+                          setPlayerModalMode('edit')
+                        }}
+                      >
+                        Edit
+                      </button>
+                    ) : null}
+
+                    <button
+                      type="button"
+                      disabled={archiveMutation.isPending}
+                      onClick={() => archiveMutation.mutate({
+                        playerId: player.id,
+                        archived: !player.is_archived
+                      })}
+                    >
+                      {player.is_archived ? 'Restore' : 'Archive'}
+                    </button>
                   </div>
                 </td>
               </tr>
@@ -282,7 +332,15 @@ function PlayersPage() {
         </div>
         </>
       ) : null}
-      {editingPlayer ? <PlayerModal key={editingPlayer.id} player={editingPlayer} onClose={() => setEditingPlayer(null)} refreshPlayers={refreshPlayers} /> : null}
+      {selectedPlayer ? (
+        <PlayerModal
+          key={`${selectedPlayer.id}-${playerModalMode}`}
+          player={selectedPlayer}
+          mode={playerModalMode}
+          onClose={() => setSelectedPlayer(null)}
+          refreshPlayers={refreshPlayers}
+        />
+      ) : null}
     </div>
   )
 }

@@ -3,6 +3,7 @@ from datetime import date, timedelta
 from threading import Event
 
 import pytest
+from sqlalchemy.exc import IntegrityError
 
 from app import create_app
 from app.application.rosters.services import RosterConflictError, RosterService
@@ -116,6 +117,34 @@ def test_admin_can_register_team_during_registration_window(client):
     assert SeasonTeam.query.one().barangay == "Puting Kahoy"
 
 
+def test_register_team_service_returns_mapped_data(client):
+    login(client)
+    _, assignment_id = create_division_assignment(client)
+
+    team = SeasonTeamService().register_team(assignment_id, **team_payload())
+
+    assert isinstance(team, dict)
+    assert team["name"] == "Warriors"
+    assert team["season_sport_division_id"] == assignment_id
+
+
+def test_register_team_rolls_back_and_maps_integrity_error(client, monkeypatch):
+    login(client)
+    _, assignment_id = create_division_assignment(client)
+
+    def fail_commit():
+        raise IntegrityError("insert", {}, Exception("duplicate"))
+
+    monkeypatch.setattr(db.session, "commit", fail_commit)
+    response = client.post(
+        f"/api/v1/season-sport-divisions/{assignment_id}/teams",
+        json=team_payload(),
+    )
+
+    assert response.status_code == 409
+    assert SeasonTeam.query.count() == 0
+
+
 def test_non_admin_cannot_register_team(client):
     login(client)
     _, assignment_id = create_division_assignment(client)
@@ -140,6 +169,30 @@ def test_duplicate_team_name_in_division_returns_conflict(client):
 
     assert response.status_code == 409
     assert SeasonTeam.query.count() == 1
+
+
+def test_update_rejects_duplicate_name_used_by_archived_team(client):
+    login(client)
+    _, assignment_id = create_division_assignment(client)
+    endpoint = f"/api/v1/season-sport-divisions/{assignment_id}/teams"
+    original = client.post(endpoint, json=team_payload("Archived name")).get_json()["data"]
+    other = client.post(endpoint, json=team_payload("Other name")).get_json()["data"]
+    assert client.delete(f"/api/v1/season-teams/{original['id']}").status_code == 200
+
+    archived_edit = client.put(
+        f"/api/v1/season-teams/{original['id']}",
+        json=team_payload("Renamed archived team"),
+    )
+    assert archived_edit.status_code == 400
+    assert archived_edit.get_json()["message"] == "Archived teams cannot be edited."
+
+    response = client.put(
+        f"/api/v1/season-teams/{other['id']}",
+        json=team_payload("Archived name"),
+    )
+
+    assert response.status_code == 409
+    assert db.session.get(SeasonTeam, other["id"]).name == "Other name"
 
 
 def test_team_registration_requires_registration_status(client):

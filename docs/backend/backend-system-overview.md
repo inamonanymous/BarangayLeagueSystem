@@ -16,7 +16,7 @@ Route -> Schema -> Service -> Policy / Repository -> Model -> Database
 
 Routes parse HTTP requests, load Marshmallow schemas where applicable, call services, and format API responses. Services coordinate use cases and own transactions. Policies apply business checks where used. Repositories perform database reads and writes where used. Models define persisted entities and serialization helpers.
 
-Not every request uses every layer. Implemented feature services use policies and repositories for their applicable rules and queries. Most services still use SQLAlchemy's `db.session` directly; roster writes instead use a shared transaction wrapper.
+Not every request uses every layer. Implemented feature services use policies and repositories for their applicable rules and queries. Most services still use SQLAlchemy's `db.session` directly; roster, team, game, and statistics writes use a shared transaction wrapper.
 
 ## Implemented Features
 
@@ -55,7 +55,9 @@ Statistics flow through [statistics routes](../../backend/app/api/v1/statistics/
 [StatisticsRepository](../../backend/app/infrastructure/database/statistics_repository.py).
 Writes share the schedule lock and unit of work with game finalization.
 
-Roster changes flow through [team routes](../../backend/app/api/v1/teams/routes.py), [RosterService](../../backend/app/application/rosters/services.py), [RosterPolicy](../../backend/app/application/rosters/policies.py), and [RosterRepository](../../backend/app/infrastructure/database/roster_repository.py). The repository converts ORM records to [typed snapshots and response data](../../backend/app/application/rosters/types.py), so the service and policy do not manipulate ORM models. The [transaction wrapper](../../backend/app/infrastructure/database/unit_of_work.py) commits roster and adult eligibility changes together and rolls them back on failure. Roster additions and team archive/restore use a [shared season-sport lock](../../backend/app/infrastructure/database/team_roster_lock.py) to serialize the conflict check and write. Roster lists fetch their players in one joined query.
+Team workflows flow through [team routes](../../backend/app/api/v1/teams/routes.py), [SeasonTeamService](../../backend/app/application/teams/services.py), [TeamPolicy](../../backend/app/application/teams/policies.py), and [SeasonTeamRepository](../../backend/app/infrastructure/database/season_team_repository.py). The repository maps ORM records to [typed snapshots and response data](../../backend/app/application/teams/types.py); the service owns the injected unit of work. Team archive/restore and roster additions use a [shared season-sport lock](../../backend/app/infrastructure/database/team_roster_lock.py) to serialize roster-conflict checks with writes.
+
+Roster membership changes flow through the same team routes with [RosterService](../../backend/app/application/rosters/services.py), [RosterPolicy](../../backend/app/application/rosters/policies.py), and [RosterRepository](../../backend/app/infrastructure/database/roster_repository.py). The repository maps ORM records to typed snapshots and response data, keeping ORM models out of services and policies. The shared transaction wrapper commits roster and adult eligibility changes together and rolls them back on failure. Roster lists fetch their players in one joined query.
 
 ## Current Alignment
 
@@ -63,9 +65,9 @@ This overview describes implemented behavior. The full Version 1 target and know
 
 For a feature-by-feature layer inventory, roster cleanup steps, and an
 all-feature refactoring tracker, see the [Excel code matrix](feature-code-matrix.xlsx).
-It is a snapshot and must be updated as the code changes. The roster feature now
-uses typed data and a transaction wrapper; other features still need their own
-boundary and transaction work.
+It is a snapshot and must be updated as the code changes. Rosters, Teams, Games,
+and Statistics use typed data and a transaction wrapper; other stateful features
+still need their own boundary and transaction work.
 
 The separate [backend cleanup tracker](backend-cleanup-tracker.xlsx) provides
 ordered tasks for each implemented feature. Its roster sheet is copied from the

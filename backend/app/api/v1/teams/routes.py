@@ -26,7 +26,7 @@ def list_teams(assignment_id: int):
         teams = SeasonTeamService().list_for_division(assignment_id)
     except LookupError as exc:
         return error_response(str(exc), status_code=404)
-    return success_response("Teams retrieved.", [team.to_dict() for team in teams])
+    return success_response("Teams retrieved.", teams)
 
 
 @teams_bp.post("/season-sport-divisions/<int:assignment_id>/teams")
@@ -48,7 +48,7 @@ def register_team(assignment_id: int):
     except ValueError as exc:
         return error_response(str(exc), status_code=400)
 
-    return success_response("Team registered successfully.", team.to_dict(), status_code=201)
+    return success_response("Team registered successfully.", team, status_code=201)
 
 
 @teams_bp.put("/season-teams/<int:team_id>")
@@ -67,7 +67,7 @@ def update_team(team_id: int):
         return error_response(str(exc), status_code=409)
     except ValueError as exc:
         return error_response(str(exc), status_code=400)
-    return success_response("Team updated.", team.to_dict())
+    return success_response("Team updated.", team)
 
 
 @teams_bp.delete("/season-teams/<int:team_id>")
@@ -81,7 +81,7 @@ def archive_team(team_id: int):
         return error_response(str(exc), status_code=409)
     except ValueError as exc:
         return error_response(str(exc), status_code=400)
-    return success_response("Team archived.", team.to_dict())
+    return success_response("Team archived.", team)
 
 
 @teams_bp.patch("/season-teams/<int:team_id>/archive")
@@ -105,7 +105,7 @@ def set_team_archive_state(team_id: int):
         return error_response(str(exc), status_code=409)
     except ValueError as exc:
         return error_response(str(exc), status_code=400)
-    return success_response("Team archive state updated.", team.to_dict())
+    return success_response("Team archive state updated.", team)
 
 
 @teams_bp.get("/season-teams/<int:team_id>/roster")

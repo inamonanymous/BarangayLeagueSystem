@@ -162,3 +162,7 @@ class PlayerService(BaseService):
             "gender": normalized_gender,
             "address": normalized_address,
         }
+
+    def get_player_season_stats(self, player_id: int, season_id: int, sport_id: int | None = None) -> dict:
+        """Get aggregated player statistics for a specific season, optionally filtered by sport."""
+        return self.repository.get_player_season_stats(player_id, season_id, sport_id)

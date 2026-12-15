@@ -182,11 +182,11 @@ function SeasonSetupSection({ seasonId, isAdmin }: Props) {
                                 </label>
                                 <label>
                                   Minimum age limit
-                                  <input aria-label="Minimum age limit" type="number" min="1" value={editingDivision.minimum_age_limit} onChange={(event) => setEditingDivision({ ...editingDivision, minimum_age_limit: Number(event.target.value) })} />
+                                  <input aria-label="Minimum age limit" type="number" min="1" value={editingDivision.minimum_age_limit ?? ''} onChange={(event) => setEditingDivision({ ...editingDivision, minimum_age_limit: Number(event.target.value) })} />
                                 </label>
                                 <label>
                                   Maximum age limit
-                                  <input aria-label="Maximum age limit" type="number" min="1" value={editingDivision.maximum_age_limit} onChange={(event) => setEditingDivision({ ...editingDivision, maximum_age_limit: Number(event.target.value) })} />
+                                  <input aria-label="Maximum age limit" type="number" min="1" value={editingDivision.maximum_age_limit ?? ''} onChange={(event) => setEditingDivision({ ...editingDivision, maximum_age_limit: Number(event.target.value) })} />
                                 </label>
                                 <label>
                                   Minimum roster size

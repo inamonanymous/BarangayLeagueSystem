@@ -171,9 +171,14 @@ before-start check uses the server's local clock.
 
 # 6. Record Game Results
 
-Current implementation accepts scores from an Administrator or Encoder after
-the scheduled end while the season is Ongoing. An Administrator configures
-statistics per season sport before the first game statistics are saved.
+Current implementation accepts draft scores and player statistics from an
+Administrator or Encoder from the scheduled start while the season is Ongoing,
+including tied scores.
+Player statistics are editable from the scheduled start, even without scores.
+An Administrator configures statistics per season sport before the first game
+statistics are saved. If a scoring statistic is configured, saving statistics
+updates the scores from player and team points; otherwise scores are entered
+manually.
 
 ## Actor
 
@@ -191,7 +196,7 @@ Allows an encoder to record game scores and player statistics.
 ## Main Flow
 
 1. Encoder selects a scheduled game.
-2. Encoder enters final scores.
+2. Encoder enters or updates scores.
 3. Encoder records player statistics.
 4. System validates encoded data.
 5. System saves the game record.
@@ -216,6 +221,7 @@ Allows an administrator to officially finalize a game.
 ## Preconditions
 
 * Game results have been encoded.
+* The scheduled end has passed and the scores identify a winner.
 * Game is not yet finalized.
 * Every rostered player is marked Played or DNP, each team has a Played player,
   and required statistics are entered for players who played.

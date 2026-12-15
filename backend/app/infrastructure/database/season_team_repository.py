@@ -1,7 +1,17 @@
+from datetime import datetime
+
 from sqlalchemy import func
 from sqlalchemy.orm import aliased
 
 from app.application.common.utils.base_classes import BaseRepository
+from app.application.teams.types import (
+    DivisionSnapshot,
+    SeasonSnapshot,
+    TeamData,
+    TeamSnapshot,
+    TeamUpdateValues,
+    TeamValues,
+)
 from app.domain.models.players import Player
 from app.domain.models.rosters import Roster
 from app.domain.models.season_sport_divisions import SeasonSportDivision
@@ -16,28 +26,39 @@ class SeasonTeamRepository(BaseRepository):
     def lock_team_roster(self, team_id: int) -> None:
         lock_team_roster(team_id)
 
-    def get_team(self, team_id: int) -> SeasonTeam | None:
-        return db.session.get(SeasonTeam, team_id)
+    def get_team(self, team_id: int) -> TeamSnapshot | None:
+        team = db.session.get(SeasonTeam, team_id)
+        return self._team_snapshot(team) if team is not None else None
 
-    def get_team_for_update(self, team_id: int) -> SeasonTeam | None:
-        return SeasonTeam.query.filter_by(id=team_id).populate_existing().with_for_update().first()
+    def get_team_for_update(self, team_id: int) -> TeamSnapshot | None:
+        team = SeasonTeam.query.filter_by(id=team_id).populate_existing().with_for_update().first()
+        return self._team_snapshot(team) if team is not None else None
 
-    def get_division_assignment(self, assignment_id: int) -> SeasonSportDivision | None:
-        return db.session.get(SeasonSportDivision, assignment_id)
+    def get_division_assignment(self, assignment_id: int) -> DivisionSnapshot | None:
+        assignment = db.session.get(SeasonSportDivision, assignment_id)
+        return DivisionSnapshot(assignment.season_sport_id) if assignment is not None else None
 
-    def get_season_for_assignment(self, assignment: SeasonSportDivision) -> Season | None:
+    def get_season_for_assignment(self, assignment: DivisionSnapshot) -> SeasonSnapshot | None:
         season_sport = db.session.get(SeasonSport, assignment.season_sport_id)
         if season_sport is None:
             return None
-        return db.session.get(Season, season_sport.season_id)
+        season = db.session.get(Season, season_sport.season_id)
+        if season is None:
+            return None
+        return SeasonSnapshot(
+            season_status=season.season_status,
+            registration_start_date=season.registration_start_date,
+            registration_end_date=season.registration_end_date,
+        )
 
-    def list_for_division(self, assignment_id: int) -> list[SeasonTeam]:
-        return (
+    def list_for_division(self, assignment_id: int) -> list[TeamData]:
+        teams = (
             SeasonTeam.query
             .filter_by(season_sport_division_id=assignment_id)
             .order_by(SeasonTeam.name.asc(), SeasonTeam.id.asc())
             .all()
         )
+        return [self._team_data(team) for team in teams]
 
     def list_restore_conflicts(
         self, team_id: int, season_sport_id: int,
@@ -88,5 +109,52 @@ class SeasonTeamRepository(BaseRepository):
             is not None
         )
 
-    def add(self, team: SeasonTeam) -> None:
+    def add_team(self, values: TeamValues) -> TeamData:
+        team = SeasonTeam(**values)
         db.session.add(team)
+        db.session.flush()
+        return self._team_data(team)
+
+    def update_team(self, team_id: int, values: TeamUpdateValues) -> TeamData | None:
+        team = db.session.get(SeasonTeam, team_id)
+        if team is None:
+            return None
+        for field, value in values.items():
+            setattr(team, field, value)
+        db.session.flush()
+        return self._team_data(team)
+
+    def set_archive_state(
+        self, team_id: int, archived: bool, actor_id: int, now: datetime,
+    ) -> TeamData | None:
+        team = db.session.get(SeasonTeam, team_id)
+        if team is None:
+            return None
+        team.is_archived = archived
+        team.archived_at = now if archived else None
+        team.archived_by = actor_id if archived else None
+        db.session.flush()
+        return self._team_data(team)
+
+    @staticmethod
+    def _team_snapshot(team: SeasonTeam) -> TeamSnapshot:
+        return TeamSnapshot(
+            id=team.id,
+            season_sport_division_id=team.season_sport_division_id,
+            is_archived=team.is_archived,
+        )
+
+    @staticmethod
+    def _team_data(team: SeasonTeam) -> TeamData:
+        return {
+            "id": team.id,
+            "season_sport_division_id": team.season_sport_division_id,
+            "name": team.name,
+            "barangay": team.barangay,
+            "coach_name": team.coach_name,
+            "manager_name": team.manager_name,
+            "team_color": team.team_color,
+            "is_archived": team.is_archived,
+            "created_at": team.created_at.isoformat() if team.created_at else None,
+            "updated_at": team.updated_at.isoformat() if team.updated_at else None,
+        }

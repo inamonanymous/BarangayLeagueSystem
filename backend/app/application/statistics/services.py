@@ -53,11 +53,17 @@ class StatisticsService:
         with self.unit_of_work:
             self.games.lock_schedule()
             game_service = GameService(repository=self.games, unit_of_work=self.unit_of_work)
-            game, division = game_service.result_game_for_update(game_id)
+            game, division = game_service.result_game_for_update(game_id, score_entry=True)
             game_service.policy.validate_result_editable(game)
             current = self.repository.game_statistics(game, division.season_sport_id)
             self.policy.validate_draft(current, teams)
+            scores = self.policy.draft_scores(current, teams)
+            if scores is not None:
+                home_score, away_score = scores[game.home_team_id], scores[game.away_team_id]
+                game_service.policy.validate_result_scores(home_score, away_score, allow_tie=True)
             self.repository.replace_game_statistics(game_id, division.season_sport_id, teams)
+            if scores is not None:
+                self.games.save_result(game_id, home_score, away_score)
             result = self.repository.game_statistics(game, division.season_sport_id)
         return result
 

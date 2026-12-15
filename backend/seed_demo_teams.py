@@ -162,8 +162,9 @@ def seed_demo_teams(actor_id: int) -> None:
                 season_sport_division_id=assignment.id, name=team_data["name"]
             ).first()
             if team is None:
-                team = team_service.register_team(assignment.id, **team_data)
-                print(f"CREATED {division_name} team: {team.name}")
+                created_team = team_service.register_team(assignment.id, **team_data)
+                print(f"CREATED {division_name} team: {created_team['name']}")
+                team = SeasonTeam.query.filter_by(id=created_team["id"]).one()
             if team.is_archived:
                 raise ValueError(f"Demo team {team.name} is archived; restore it before seeding.")
             if team.barangay != team_data["barangay"]:

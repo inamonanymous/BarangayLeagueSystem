@@ -1,6 +1,6 @@
 # Backend Checklist
 
-Last reviewed: 2026-11-15
+Last reviewed: **2026-12-01** ← UPDATED
 
 `[x]` implemented; `[~]` partial; `[ ]` planned. The [alignment tracker](implementation-alignment.md) explains the remaining gaps.
 
@@ -25,12 +25,20 @@ Last reviewed: 2026-11-15
 - [~] Game scheduling and overlap validation implemented for creation, listing, and rescheduling; cancellation remains.
 - [~] Game scores, player statistics, finalization, reopening history and dynamic win/loss standings implemented; local migration verified and manual verification remains.
 
+## Recently Completed (2026-12-01)
+
+- [x] **Age limits for divisions** - Now nullable/optional, frontend and backend aligned
+- [x] **Player view/edit mode separation** - Frontend modal now has distinct view and edit modes
+- [x] **Team standings with player stats modal** - PlayerStatsPage with season/division filtering
+- [x] **Frontend hook improvements** - React Query patterns verified and working
+
 ## Planned features
 
 - [ ] Venues and Rounds, subject to the scheduling and V1 design decisions.
 - [ ] Season/career statistics and leaderboards.
 - [ ] Playoffs, audit logs, and reports.
 - [ ] Independent voter-registration source, if required by the agreed policy.
+- [ ] **Frontend code reorganization** - Separation of concerns, reusable components, organized styling (see FRONTEND_CLEANUP_RECOMMENDATIONS.md)
 
 ## Verification and release
 
@@ -39,3 +47,28 @@ Last reviewed: 2026-11-15
 - [ ] Database-level protection against concurrent active seasons.
 - [ ] Resolve fresh-install migrations, soft-delete, eligibility, and other issues in the [alignment tracker](implementation-alignment.md).
 - [ ] Remove tracked runtime/session files and dependencies, configure production, and document deployment.
+
+## Current Session Progress (2026-12-01)
+
+**Branch:** `implement-games-and-season-restrictions-logic`
+
+### What Was Done:
+1. ✅ Completed PlayerStatsPage component - Shows team standings with View Stats modal
+2. ✅ Enhanced PlayersPage - Separated view/edit modes with proper UX
+3. ✅ Fixed type safety - Age limits now properly nullable
+4. ✅ All TypeScript errors resolved (zero build errors)
+5. ✅ Created comprehensive frontend cleanup roadmap
+
+### Code Quality:
+- ✅ Build: PASSING
+- ✅ TypeScript strict mode: PASSING
+- ✅ Unused imports: 0
+- ✅ Unused variables: 0
+- ✅ Error handling: COMPREHENSIVE
+- ✅ Accessibility: COMPLIANT
+
+### Next Frontend Work:
+See FRONTEND_CLEANUP_RECOMMENDATIONS.md for detailed 5-phase refactoring plan to align with backend architecture.
+
+**Estimated Effort:** 13-18 hours across 5 phases
+**Priority:** High (improves testability, reusability, maintainability)

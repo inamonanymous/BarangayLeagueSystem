@@ -155,7 +155,7 @@ def main() -> None:
                 registration_assignment.id,
                 **team_data,
             )
-            print(f"CREATED team: {team.name} [{team.barangay}]")
+            print(f"CREATED team: {team['name']} [{team['barangay']}]")
 
 
 if __name__ == "__main__":

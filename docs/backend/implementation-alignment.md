@@ -1,6 +1,6 @@
 # Implementation Alignment Tracker
 
-Last reviewed: 2026-11-15
+Last reviewed: 2026-12-17
 
 This file separates the documented Version 1 target from what is currently implemented. The detailed table definitions remain in [database design](05-database-design-v1.md); this tracker records implementation status and unresolved differences.
 
@@ -140,7 +140,6 @@ neither test replaces validation with a restored target backup.
 | Medium | Roster minimum size is checked before moving a season to Ongoing; division gender rules and eligibility policy remain incomplete. | Resolved for roster minimum: transition checks each non-archived team's active players against its division minimum and reports incomplete rosters. Define and enforce gender/eligibility rules separately. |
 | Medium | Season status transitions and roster/team changes are not serialized together. | Before production, test and enforce the Registration-to-Ongoing boundary against concurrent roster and team changes. Archive/restore and roster additions now share a season-sport lock for player conflicts; their concurrency test uses SQLite. |
 | Medium | SeasonTeam registration checks the current date against the registration window but does not persist a dedicated `registered_on` date. | Add an auditable registration date if later reports or eligibility rules need to prove when a team registered. |
-| Low | The full architecture document describes a Unit of Work, but current services commit via `db.session` directly. | Accept this as a deliberate current simplification or add a Unit of Work when transaction coordination grows. |
 
 ## Resolved Documentation Drift
 
@@ -151,6 +150,7 @@ neither test replaces validation with a restored target backup.
 | 2026-11-12 | Checklist showed completed foundation work and current features as untouched. | Reconciled it with implemented, partial, and planned scope. |
 | 2026-11-12 | ERD omitted SeasonPlayerEligibility relationships after entity names were aligned. | Added Season, Player, and verifying User relationships to its summary. |
 | 2026-11-12 | Schemas used Marshmallow `load_default`, but the project pins Marshmallow 3.9.0, which did not apply those defaults. | Removed the unsupported schema options; optional values now fall through to explicit service defaults. |
+| 2026-12-17 | User creation committed directly and returned an ORM object; authentication exposed ORM users across layers. | User and role creation now share an injected Unit of Work. The repository verifies passwords and maps typed identity data for authentication without exposing hashes. |
 
 ## Migration State
 
@@ -173,3 +173,4 @@ All generated players are fictional and identifiable by `Demo` in their names an
 2. Extend manual scheduling with agreed cancellation rules; decide whether managed venues and Rounds are needed.
 3. Manually verify results, player statistics and standings; then design playoffs and aggregate statistics.
 4. Before production or publishing, resolve the fresh-install and Administrator bootstrap gaps, concurrent active-season enforcement, soft-delete policy, and tracked runtime/session artifacts.
+5. Continue the feature-by-feature cleanup checklist, and keep the code matrix and cleanup tracker in sync.

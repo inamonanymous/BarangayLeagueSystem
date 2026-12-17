@@ -42,7 +42,14 @@ def create_season(client, name):
 
 
 def division_payload(name="Senior", minimum=5, maximum=15):
-    return {"name": name, "gender_policy": "ANY", "minimum_roster_size": minimum, "maximum_roster_size": maximum}
+    return {
+        "name": name,
+        "gender_policy": "ANY",
+        "minimum_roster_size": minimum,
+        "maximum_roster_size": maximum,
+        "minimum_age_limit": 0,
+        "maximum_age_limit": 0,
+    }
 
 
 def test_season_configuration_is_independent(client):

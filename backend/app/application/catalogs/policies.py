@@ -1,8 +1,28 @@
 from app.application.common.utils.base_classes import BasePolicy
 
 
+class CatalogConflictError(ValueError):
+    pass
+
+
 class CatalogPolicy(BasePolicy):
     GENDER_POLICIES = {"ANY", "MALE_ONLY", "FEMALE_ONLY", "MIXED"}
+
+    def validate_sport_name_available(self, name_exists: bool) -> None:
+        if name_exists:
+            raise CatalogConflictError("A sport with that name already exists in this season.")
+
+    def validate_division_name_available(self, name_exists: bool) -> None:
+        if name_exists:
+            raise CatalogConflictError("A division with that name already exists in this sport.")
+
+    def validate_sport_removable(self, has_teams: bool) -> None:
+        if has_teams:
+            raise CatalogConflictError("This sport has registered teams and cannot be removed from the season.")
+
+    def validate_division_removable(self, has_teams: bool) -> None:
+        if has_teams:
+            raise CatalogConflictError("This division has registered teams and cannot be removed from the season.")
 
     def normalize_name(self, name: str, entity_name: str) -> str:
         normalized = name.strip() if isinstance(name, str) else ""

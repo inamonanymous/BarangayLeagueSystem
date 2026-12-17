@@ -1,6 +1,6 @@
 # Project Roadmap
 
-Last reviewed: **2026-12-01** ← UPDATED
+Last reviewed: **2026-12-17**
 
 This roadmap describes the current implementation and proposed next milestones. `[x]` means implemented, `[~]` means partial, and `[ ]` means planned. Design documents may describe features that are not implemented; see the [alignment tracker](backend/implementation-alignment.md) for known differences.
 
@@ -90,6 +90,6 @@ This roadmap describes the current implementation and proposed next milestones. 
    - Organize styling into CSS modules
    - Create shared component library
 2. Detailed player statistics display in modal
-3. Backend cleanup for Teams (similar to Players)
+3. Continue the backend feature cleanup checklist; Teams, user creation, and Authentication boundary cleanup are complete.
 
 See the [backend checklist](backend/checklist.md) for a backend-focused breakdown.

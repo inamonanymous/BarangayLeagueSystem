@@ -16,7 +16,7 @@ Route -> Schema -> Service -> Policy / Repository -> Model -> Database
 
 Routes parse HTTP requests, load Marshmallow schemas where applicable, call services, and format API responses. Services coordinate use cases and own transactions. Policies apply business checks where used. Repositories perform database reads and writes where used. Models define persisted entities and serialization helpers.
 
-Not every request uses every layer. Implemented feature services use policies and repositories for their applicable rules and queries. Most services still use SQLAlchemy's `db.session` directly; roster, team, game, and statistics writes use a shared transaction wrapper.
+Not every request uses every layer. Implemented feature services use policies and repositories for their applicable rules and queries. User, season, catalog, roster, team, game, and statistics writes use an injected shared transaction wrapper.
 
 ## Implemented Features
 
@@ -43,9 +43,13 @@ The ORM also includes sport statistic configurations and types, game participant
 
 ## Feature Flow Examples
 
-Authentication flows through [auth routes](../../backend/app/api/v1/auth/routes.py), [AuthService](../../backend/app/application/auth/services.py), [AuthPolicy](../../backend/app/application/auth/policies.py), and UserRepository.
+Authentication flows through [auth routes](../../backend/app/api/v1/auth/routes.py), [AuthService](../../backend/app/application/auth/services.py), [AuthPolicy](../../backend/app/application/auth/policies.py), and [UserRepository](../../backend/app/infrastructure/database/user_repository.py). The repository verifies passwords with the existing model method and returns typed identity data without password hashes. Account activity and role checks use the current database record.
 
-Season configuration flows through [season routes](../../backend/app/api/v1/seasons/routes.py), [CatalogService](../../backend/app/application/catalogs/services.py), [CatalogPolicy](../../backend/app/application/catalogs/policies.py), and [CatalogRepository](../../backend/app/infrastructure/database/catalog_repository.py).
+User creation flows through [user routes](../../backend/app/api/v1/users/routes.py), [UserService](../../backend/app/application/users/services.py), [UserPolicy](../../backend/app/application/users/policies.py), [UserRepository](../../backend/app/infrastructure/database/user_repository.py), and [RoleRepository](../../backend/app/infrastructure/database/role_repository.py). The repositories create and map records, including password hashing; the injected Unit of Work commits or rolls back the user and role together.
+
+Season configuration flows through [season routes](../../backend/app/api/v1/seasons/routes.py), [CatalogService](../../backend/app/application/catalogs/services.py), [CatalogPolicy](../../backend/app/application/catalogs/policies.py), and [CatalogRepository](../../backend/app/infrastructure/database/catalog_repository.py). The service returns typed configuration data, while the repository maps ORM entities and owns persistence; writes share an injected Unit of Work.
+
+Season lifecycle operations flow through the same routes with [SeasonService](../../backend/app/application/season/services.py), [SeasonPolicy](../../backend/app/application/season/policies.py), and [SeasonRepository](../../backend/app/infrastructure/database/season_repository.py). The repository maps ORM records to [typed snapshots and response data](../../backend/app/application/season/types.py); writes use an injected unit of work. The existing active-season and roster-readiness concurrency limitations still apply.
 
 Scheduling flows through [game routes](../../backend/app/api/v1/games/routes.py), [game schemas](../../backend/app/schemas/game_schema.py), [GameService](../../backend/app/application/games/services.py), [GamePolicy](../../backend/app/application/games/policies.py), and [GameRepository](../../backend/app/infrastructure/database/game_repository.py). The repository supplies [typed snapshots](../../backend/app/application/games/types.py) for policy validation and owns ORM persistence. The service coordinates lookups, the schedule lock and the unit of work.
 
@@ -65,9 +69,10 @@ This overview describes implemented behavior. The full Version 1 target and know
 
 For a feature-by-feature layer inventory, roster cleanup steps, and an
 all-feature refactoring tracker, see the [Excel code matrix](feature-code-matrix.xlsx).
-It is a snapshot and must be updated as the code changes. Rosters, Teams, Games,
-and Statistics use typed data and a transaction wrapper; other stateful features
-still need their own boundary and transaction work.
+It is a snapshot and must be updated as the code changes. Rosters, Teams, Seasons,
+Catalogs/Assignments, Games, Statistics, and user creation use typed data and a
+transaction wrapper. Authentication uses typed identity data and repository-side
+password verification.
 
 The separate [backend cleanup tracker](backend-cleanup-tracker.xlsx) provides
 ordered tasks for each implemented feature. Its roster sheet is copied from the

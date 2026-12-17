@@ -2,6 +2,7 @@ from sqlalchemy import and_, func
 from datetime import date
 
 from app.application.common.utils.base_classes import BaseRepository
+from app.application.season.types import IncompleteTeam, SeasonData, SeasonSnapshot, SeasonValues
 from app.domain.models.players import Player
 from app.domain.models.player_voter_ids import PlayerVoterId
 from app.domain.models.rosters import Roster
@@ -15,14 +16,18 @@ from app.application.rosters.policies import RosterPolicy
 
 
 class SeasonRepository(BaseRepository):
-    def list_all(self) -> list[Season]:
-        return Season.query.order_by(Season.year.desc(), Season.id.desc()).all()
+    def list_all(self) -> list[SeasonData]:
+        seasons = Season.query.order_by(Season.year.desc(), Season.id.desc()).all()
+        return [self._season_data(season) for season in seasons]
 
-    def get_by_id(self, season_id: int) -> Season | None:
-        return db.session.get(Season, season_id)
-
-    def get_for_update(self, season_id: int) -> Season | None:
-        return Season.query.filter_by(id=season_id).populate_existing().with_for_update().first()
+    def get_for_update(self, season_id: int) -> SeasonSnapshot | None:
+        season = Season.query.filter_by(id=season_id).populate_existing().with_for_update().first()
+        if season is None:
+            return None
+        return SeasonSnapshot(
+            id=season.id, year=season.year, voter_required=season.voter_required,
+            season_status=season.season_status,
+        )
 
     def exists_by_name(self, name: str) -> bool:
         return Season.query.filter_by(name=name).first() is not None
@@ -56,7 +61,7 @@ class SeasonRepository(BaseRepository):
                  or eligibility.voter_number != voter.voter_number)
         })
 
-    def list_teams_below_minimum_roster_size(self, season_id: int) -> list[dict]:
+    def list_teams_below_minimum_roster_size(self, season_id: int) -> list[IncompleteTeam]:
         active_player_count = func.count(Player.id)
         rows = (
             db.session.query(
@@ -100,5 +105,43 @@ class SeasonRepository(BaseRepository):
             for row in rows
         ]
 
-    def add(self, season: Season) -> None:
+    def create(self, values: SeasonValues) -> SeasonData:
+        season = Season(**values, season_status="PLANNING")
         db.session.add(season)
+        db.session.flush()
+        return self._season_data(season)
+
+    def update_status(self, season_id: int, status: str) -> SeasonData:
+        season = self._require_season(season_id)
+        season.season_status = status
+        db.session.flush()
+        return self._season_data(season)
+
+    def update_voter_rule(self, season_id: int, voter_required: bool) -> SeasonData:
+        season = self._require_season(season_id)
+        season.voter_required = voter_required
+        db.session.flush()
+        return self._season_data(season)
+
+    @staticmethod
+    def _require_season(season_id: int) -> Season:
+        season = db.session.get(Season, season_id)
+        if season is None:
+            raise LookupError("Season not found.")
+        return season
+
+    @staticmethod
+    def _season_data(season: Season) -> SeasonData:
+        return {
+            "id": season.id,
+            "name": season.name,
+            "year": season.year,
+            "voter_required": season.voter_required,
+            "registration_start_date": season.registration_start_date.isoformat() if season.registration_start_date else None,
+            "registration_end_date": season.registration_end_date.isoformat() if season.registration_end_date else None,
+            "start_date": season.start_date.isoformat() if season.start_date else None,
+            "end_date": season.end_date.isoformat() if season.end_date else None,
+            "season_status": season.season_status,
+            "created_at": season.created_at.isoformat() if season.created_at else None,
+            "updated_at": season.updated_at.isoformat() if season.updated_at else None,
+        }

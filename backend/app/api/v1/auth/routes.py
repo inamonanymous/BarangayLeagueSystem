@@ -18,11 +18,11 @@ def login():
     except ValueError as exc:
         return error_response(str(exc), status_code=401)
 
-    session["user_id"] = user.id
-    session["username"] = user.username
-    session["role"] = user.role
+    session["user_id"] = user["id"]
+    session["username"] = user["username"]
+    session["role"] = user["role"]
 
-    return success_response(message="Login successful.", data=user.to_dict())
+    return success_response(message="Login successful.", data=user)
 
 
 @auth_bp.post("/logout")
@@ -41,4 +41,4 @@ def current_user():
     if user is None:
         return error_response("Authentication required.", status_code=401)
 
-    return success_response(message="User retrieved.", data=user.to_dict())
+    return success_response(message="User retrieved.", data=user)

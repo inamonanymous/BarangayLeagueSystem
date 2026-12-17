@@ -22,7 +22,7 @@ def list_seasons():
     seasons = SeasonService().list_seasons()
     return success_response(
         message="Seasons retrieved.",
-        data=[season.to_dict() for season in seasons],
+        data=seasons,
     )
 
 
@@ -47,7 +47,7 @@ def create_season():
 
     return success_response(
         message="Season created successfully.",
-        data=season.to_dict(),
+        data=season,
         status_code=201,
     )
 
@@ -78,7 +78,7 @@ def transition_season(season_id: int):
 
     return success_response(
         message="Season status updated.",
-        data=season.to_dict(),
+        data=season,
     )
 
 
@@ -97,7 +97,7 @@ def update_voter_rule(season_id: int):
         return error_response(str(exc), status_code=404)
     except ValueError as exc:
         return error_response(str(exc), status_code=400)
-    return success_response("Voter rule updated.", season.to_dict())
+    return success_response("Voter rule updated.", season)
 
 
 @seasons_bp.get("/<int:season_id>/configuration")
@@ -126,14 +126,13 @@ def add_sport_to_season(season_id: int):
         return error_response(str(exc), status_code=409)
     except ValueError as exc:
         return error_response(str(exc), status_code=400)
-    return success_response("Sport added to season.", association.to_dict(), status_code=201)
+    return success_response("Sport added to season.", association, status_code=201)
 
 
 @seasons_bp.post("/sports/<int:season_sport_id>/divisions")
 @admin_required
 def add_division_to_season_sport(season_sport_id: int):
     payload = request.get_json(silent=True)
-    print(payload)
     if not isinstance(payload, dict):
         return error_response("A JSON request body is required.", status_code=400)
     try:
@@ -147,7 +146,7 @@ def add_division_to_season_sport(season_sport_id: int):
         return error_response(str(exc), status_code=409)
     except ValueError as exc:
         return error_response(str(exc), status_code=400)
-    return success_response("Division added to season sport.", association.to_dict(), status_code=201)
+    return success_response("Division added to season sport.", association, status_code=201)
 
 
 @seasons_bp.put("/<int:season_id>/sports/<int:season_sport_id>")
@@ -166,7 +165,7 @@ def update_sport_in_season(season_id: int, season_sport_id: int):
         return error_response(str(exc), status_code=409)
     except ValueError as exc:
         return error_response(str(exc), status_code=400)
-    return success_response("Sport updated.", sport.to_dict())
+    return success_response("Sport updated.", sport)
 
 
 @seasons_bp.put("/sports/<int:season_sport_id>/divisions/<int:division_id>")
@@ -185,7 +184,7 @@ def update_division_in_season_sport(season_sport_id: int, division_id: int):
         return error_response(str(exc), status_code=409)
     except ValueError as exc:
         return error_response(str(exc), status_code=400)
-    return success_response("Division updated.", division.to_dict())
+    return success_response("Division updated.", division)
 
 
 @seasons_bp.delete("/<int:season_id>/sports/<int:season_sport_id>")

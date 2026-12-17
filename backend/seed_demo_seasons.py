@@ -93,16 +93,24 @@ def ensure_division_assignment(
         name=sport_name,
     ).first()
     if season_sport is None:
-        season_sport = catalog_service.create_sport(season.id, name=sport_name)
+        catalog_service.create_sport(season.id, name=sport_name)
+        season_sport = SeasonSport.query.filter_by(
+            season_id=season.id,
+            name=sport_name,
+        ).one()
 
     division_assignment = SeasonSportDivision.query.filter_by(
         season_sport_id=season_sport.id,
         name=division_name,
     ).first()
     if division_assignment is None:
-        division_assignment = catalog_service.create_division(
+        catalog_service.create_division(
             season_sport.id, name=division_name, minimum_roster_size=5, maximum_roster_size=15,
         )
+        division_assignment = SeasonSportDivision.query.filter_by(
+            season_sport_id=season_sport.id,
+            name=division_name,
+        ).one()
     return division_assignment
 
 
@@ -119,8 +127,8 @@ def main() -> None:
 
             season = service.create_season(**data)
             for next_status in demo["transitions"]:
-                season = service.transition_season(season.id, next_status)
-            print(f"CREATED: {season.id} {season.name} [{season.season_status}]")
+                season = service.transition_season(season["id"], next_status)
+            print(f"CREATED: {season['id']} {season['name']} [{season['season_status']}]")
 
         catalog_service = CatalogService()
         planning_season = Season.query.filter_by(

@@ -39,11 +39,79 @@ def test_login_and_current_user_flow(client):
     assert response.status_code == 200
     body = response.get_json()
     assert body["message"] == "Login successful."
+    assert body["data"] == {
+        "id": User.query.filter_by(username="admin").one().id,
+        "username": "admin",
+        "role": "Administrator",
+        "is_active": True,
+    }
+    with client.session_transaction() as session:
+        assert session["user_id"] == body["data"]["id"]
+        assert session["username"] == "admin"
+        assert session["role"] == "Administrator"
 
     me_response = client.get("/api/v1/auth/me")
     assert me_response.status_code == 200
     me_body = me_response.get_json()
-    assert me_body["data"]["username"] == "admin"
+    assert me_body["data"] == body["data"]
+
+
+@pytest.mark.parametrize("username,password", [("missing", "admin123"), ("admin", "incorrect")])
+def test_login_rejects_invalid_credentials(client, username, password):
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"username": username, "password": password},
+    )
+
+    assert response.status_code == 401
+    assert response.get_json()["message"] == "Invalid credentials"
+    assert client.get("/api/v1/auth/me").status_code == 401
+
+
+def test_inactive_account_is_rejected_after_password_validation(client):
+    user = User.query.filter_by(username="admin").one()
+    user.is_active = False
+    db.session.commit()
+
+    wrong_password = client.post(
+        "/api/v1/auth/login", json={"username": "admin", "password": "incorrect"},
+    )
+    correct_password = client.post(
+        "/api/v1/auth/login", json={"username": "admin", "password": "admin123"},
+    )
+
+    assert wrong_password.status_code == 401
+    assert wrong_password.get_json()["message"] == "Invalid credentials"
+    assert correct_password.status_code == 401
+    assert correct_password.get_json()["message"] == "Account is inactive"
+
+
+def test_deactivated_user_loses_existing_session_access(client):
+    client.post("/api/v1/auth/login", json={"username": "admin", "password": "admin123"})
+    user = User.query.filter_by(username="admin").one()
+    user.is_active = False
+    db.session.commit()
+
+    assert client.get("/api/v1/auth/me").status_code == 401
+    assert client.post(
+        "/api/v1/users/",
+        json={"username": "viewer1", "password": "viewer-pass-123", "role": "Viewer"},
+    ).status_code == 401
+
+
+def test_authorization_uses_current_role_instead_of_session_role(client):
+    client.post("/api/v1/auth/login", json={"username": "admin", "password": "admin123"})
+    encoder_role = Role(name="Encoder", description="Game encoder")
+    db.session.add(encoder_role)
+    db.session.flush()
+    User.query.filter_by(username="admin").one().role_id = encoder_role.id
+    db.session.commit()
+
+    assert client.get("/api/v1/auth/me").get_json()["data"]["role"] == "Encoder"
+    assert client.post(
+        "/api/v1/users/",
+        json={"username": "viewer1", "password": "viewer-pass-123", "role": "Viewer"},
+    ).status_code == 403
 
 
 def test_logout_clears_session(client):

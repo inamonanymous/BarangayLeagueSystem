@@ -33,6 +33,6 @@ def create_user():
 
     return success_response(
         message="User created successfully.",
-        data=user.to_dict(),
+        data=user,
         status_code=201,
     )

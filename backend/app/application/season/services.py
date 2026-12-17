@@ -4,8 +4,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.application.common.utils.base_classes import BaseService
 from app.application.season.policies import SeasonConflictError, SeasonPolicy
-from app.domain.models.seasons import Season
-from app.extensions import db
+from app.application.season.types import SeasonData, SeasonValues
 from app.infrastructure.database.season_repository import SeasonRepository
 from app.infrastructure.database.unit_of_work import SqlAlchemyUnitOfWork
 
@@ -17,11 +16,13 @@ class SeasonService(BaseService):
         policy: SeasonPolicy | None = None,
         unit_of_work: SqlAlchemyUnitOfWork | None = None,
     ) -> None:
+        """Configure season persistence, policies, and transaction management."""
         self.repository = repository or SeasonRepository()
         self.policy = policy or SeasonPolicy()
         self.unit_of_work = unit_of_work or SqlAlchemyUnitOfWork()
 
-    def list_seasons(self) -> list[Season]:
+    def list_seasons(self) -> list[SeasonData]:
+        """Return season history in repository order."""
         return self.repository.list_all()
 
     def create_season(
@@ -34,7 +35,8 @@ class SeasonService(BaseService):
         registration_end_date: date | None = None,
         start_date: date | None = None,
         end_date: date | None = None,
-    ) -> Season:
+    ) -> SeasonData:
+        """Create a Planning season after validating its details."""
         normalized_name = self.policy.normalize_name(name)
         self.policy.validate_season_details(
             year=year,
@@ -44,80 +46,61 @@ class SeasonService(BaseService):
             end_date=end_date,
         )
 
-        if self.repository.exists_by_name(normalized_name):
-            raise SeasonConflictError("A season with that name already exists.")
-
-        season = Season(
-            name=normalized_name,
-            year=year,
-            voter_required=voter_required,
-            registration_start_date=registration_start_date,
-            registration_end_date=registration_end_date,
-            start_date=start_date,
-            end_date=end_date,
-            season_status="PLANNING",
-        )
-
-        self.repository.add(season)
-
+        values: SeasonValues = {
+            "name": normalized_name,
+            "year": year,
+            "voter_required": voter_required,
+            "registration_start_date": registration_start_date,
+            "registration_end_date": registration_end_date,
+            "start_date": start_date,
+            "end_date": end_date,
+        }
         try:
-            db.session.commit()
+            with self.unit_of_work:
+                self.policy.validate_name_available(self.repository.exists_by_name(normalized_name))
+                season = self.repository.create(values)
         except IntegrityError as exc:
-            db.session.rollback()
             raise SeasonConflictError(
                 "A season with that name already exists or conflicts with existing data."
             ) from exc
-
         return season
 
-    def update_voter_rule(self, season_id: int, voter_required: bool) -> Season:
+    def update_voter_rule(self, season_id: int, voter_required: bool) -> SeasonData:
         """Change the voter requirement before registration starts."""
         with self.unit_of_work:
             season = self.repository.get_for_update(season_id)
             if season is None:
                 raise LookupError("Season not found.")
-            if season.season_status != "PLANNING":
-                raise ValueError("The voter rule can only be changed during Planning.")
-            season.voter_required = voter_required
-        return season
+            self.policy.validate_voter_rule_editable(season.season_status)
+            updated = self.repository.update_voter_rule(season_id, voter_required)
+        return updated
 
-    def transition_season(self, season_id: int, next_status: str) -> Season:
-        season = self.repository.get_for_update(season_id)
-        if season is None:
-            raise LookupError("Season not found.")
-
-        normalized_status = self.policy.normalize_status(next_status)
-        self.policy.validate_status_transition(season.season_status, normalized_status)
-        self.policy.validate_active_season(
-            normalized_status,
-            self.repository.has_active_season(exclude_id=season.id),
-        )
-        if normalized_status == "ONGOING":
-            if season.voter_required:
-                count = self.repository.count_unverified_adults(season.id, season.year, date.today())
-                if count:
-                    raise SeasonConflictError(
-                        f"The season cannot move to Ongoing: {count} adult player(s) need voter verification."
-                    )
-            incomplete_teams = self.repository.list_teams_below_minimum_roster_size(
-                season.id
-            )
-            if incomplete_teams:
-                details = "; ".join(
-                    f"{team['team_name']} ({team['division_name']}): "
-                    f"{team['roster_count']}/{team['minimum_roster_size']} active players"
-                    for team in incomplete_teams
-                )
-                raise SeasonConflictError(
-                    "The season cannot move to Ongoing until every active team meets "
-                    f"its division's minimum roster size. Incomplete rosters: {details}."
-                )
-
-        season.season_status = normalized_status
+    def transition_season(self, season_id: int, next_status: str) -> SeasonData:
+        """Validate readiness and transition a locked season atomically."""
         try:
-            db.session.commit()
-        except IntegrityError as exc:
-            db.session.rollback()
-            raise SeasonConflictError("Season status conflicts with existing data.") from exc
+            with self.unit_of_work:
+                season = self.repository.get_for_update(season_id)
+                if season is None:
+                    raise LookupError("Season not found.")
 
-        return season
+                normalized_status = self.policy.normalize_status(next_status)
+                self.policy.validate_status_transition(season.season_status, normalized_status)
+                self.policy.validate_active_season(
+                    normalized_status,
+                    self.repository.has_active_season(exclude_id=season.id),
+                )
+                if normalized_status == "ONGOING":
+                    if season.voter_required:
+                        count = self.repository.count_unverified_adults(
+                            season.id, season.year, date.today()
+                        )
+                        self.policy.validate_voter_readiness(count)
+                    self.policy.validate_roster_readiness(
+                        self.repository.list_teams_below_minimum_roster_size(season.id)
+                    )
+                updated = self.repository.update_status(
+                    season.id, normalized_status
+                )
+        except IntegrityError as exc:
+            raise SeasonConflictError("Season status conflicts with existing data.") from exc
+        return updated

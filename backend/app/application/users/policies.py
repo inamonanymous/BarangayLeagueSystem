@@ -2,6 +2,10 @@ from app.application.common.utils.base_classes import BasePolicy
 
 
 class UserPolicy(BasePolicy):
+    def validate_username_available(self, username_exists: bool) -> None:
+        if username_exists:
+            raise ValueError("A user with that username already exists.")
+
     def normalize_username(self, username: str) -> str:
         normalized_username = username.strip() if isinstance(username, str) else ""
         if not 3 <= len(normalized_username) <= 100:

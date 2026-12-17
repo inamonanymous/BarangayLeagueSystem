@@ -1,6 +1,6 @@
 # Backend Checklist
 
-Last reviewed: **2026-12-01** ← UPDATED
+Last reviewed: **2026-12-17**
 
 `[x]` implemented; `[~]` partial; `[ ]` planned. The [alignment tracker](implementation-alignment.md) explains the remaining gaps.
 
@@ -20,7 +20,7 @@ Last reviewed: **2026-12-01** ← UPDATED
 - [x] Season-owned sport and division configuration.
 - [~] Season teams: register, list, edit, archive, and restore; archive/restore require Registration and restore checks roster conflicts.
 - [~] Players and rosters: player CRUD/archive and roster add/list/update/remove, including adult voter verification; division eligibility policy is not fully defined.
-- [x] Player service and policy cleanup: typed profile data, repository-owned persistence, and an injected Unit of Work. Teams are the next recommended cleanup target; track function documentation in the backend cleanup workbook.
+- [x] Feature boundary cleanup: Players, Rosters, Games, Statistics, Teams, Seasons, Catalogs/Assignments, and user creation use typed data, repository-owned persistence, and an injected Unit of Work. Authentication uses typed identities and repository-side password verification; progress is tracked in the backend cleanup workbooks.
 - [x] Demo team/player seed and read-only post-seed verification for development.
 - [~] Game scheduling and overlap validation implemented for creation, listing, and rescheduling; cancellation remains.
 - [~] Game scores, player statistics, finalization, reopening history and dynamic win/loss standings implemented; local migration verified and manual verification remains.

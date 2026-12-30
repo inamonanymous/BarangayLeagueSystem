@@ -1,4 +1,5 @@
 import importlib
+import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from threading import Barrier
@@ -6,6 +7,7 @@ from threading import Barrier
 import pytest
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
+from flask.testing import FlaskClient
 from sqlalchemy import create_engine, inspect, text
 
 from app import create_app
@@ -26,10 +28,25 @@ from app.extensions import db
 from app.infrastructure.database.game_repository import GameRepository
 
 
+class CurrentVersionClient(FlaskClient):
+    """Sends the current stats_version unless a test supplies one."""
+
+    def open(self, *args, **kwargs):
+        match = re.fullmatch(r"/api/v1/games/(\d+)/(statistics|result|finalize)", args[0])
+        if match and kwargs.get("method") in ("PUT", "POST"):
+            body = dict(kwargs.get("json") or {})
+            if "stats_version" not in body:
+                current = super().open(f"/api/v1/games/{match[1]}/statistics", method="GET").get_json()
+                body["stats_version"] = (current.get("data") or {}).get("stats_version", 0)
+            kwargs["json"] = body
+        return super().open(*args, **kwargs)
+
+
 @pytest.fixture()
 def context(tmp_path, monkeypatch):
     monkeypatch.setattr(TestingConfig, "SESSION_FILE_DIR", str(tmp_path), raising=False)
     app = create_app("testing")
+    app.test_client_class = CurrentVersionClient
     with app.app_context():
         db.create_all()
         admin_role = Role(name="Administrator")
@@ -161,6 +178,46 @@ def write_stats(client, game_id, stat_id, scores):
             for player in team["players"]
         ]})
     return client.put(f"/api/v1/games/{game_id}/statistics", json={"teams": teams})
+
+
+def test_outdated_saves_and_finalize_are_rejected_without_losing_data(context, result_clock):
+    client, _, assignments, teams = context
+    login(client)
+    stat_id = configure_statistics(client, assignments[0].season_sport_id)
+    add_stat_rosters(teams[:2])
+    game_id = client.post(f"/api/v1/season-sport-divisions/{assignments[0].id}/games", json=payload(teams)).get_json()["data"]["id"]
+    url = f"/api/v1/games/{game_id}/statistics"
+    opened = client.get(url).get_json()["data"]["stats_version"]
+
+    first = write_stats(client, game_id, stat_id, (10, 8))
+    assert first.status_code == 200
+    assert first.get_json()["data"]["stats_version"] == opened + 1
+    saved = client.get(url).get_json()["data"]
+
+    outdated = [{"team_id": team["team_id"], "team_points": None, "players": [
+        {"player_id": player["player_id"], "status": "PLAYED", "values": {str(stat_id): "1"}}
+        for player in team["players"]
+    ]} for team in saved["teams"]]
+    assert client.put(url, json={"teams": outdated, "stats_version": opened}).status_code == 409
+    assert client.put(url, json={"teams": outdated, "stats_version": None}).status_code == 400
+    assert client.post(f"/api/v1/games/{game_id}/finalize", json={"stats_version": opened}).status_code == 409
+    assert client.get(url).get_json()["data"] == saved
+
+    assert client.post(f"/api/v1/games/{game_id}/finalize").status_code == 200
+
+
+def test_outdated_manual_score_is_rejected(context, result_clock):
+    client, _, assignments, teams = context
+    login(client)
+    game_id = client.post(f"/api/v1/season-sport-divisions/{assignments[0].id}/games", json=payload(teams)).get_json()["data"]["id"]
+    url = f"/api/v1/games/{game_id}/result"
+
+    first = client.put(url, json={"home_score": 5, "away_score": 3, "stats_version": 0})
+    assert first.get_json()["data"]["stats_version"] == 1
+    assert client.put(url, json={"home_score": 1, "away_score": 9, "stats_version": 0}).status_code == 409
+    game = db.session.get(Game, game_id)
+    db.session.refresh(game)
+    assert (game.home_score, game.away_score) == (5, 3)
 
 
 def test_live_statistics_update_score_and_reject_manual_score(context, monkeypatch):

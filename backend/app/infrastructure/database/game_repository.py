@@ -75,6 +75,7 @@ class GameRepository(BaseRepository):
             away_score=game.away_score,
             finalized_at=game.finalized_at,
             finalized_by=game.finalized_by,
+            stats_version=game.stats_version,
         )
 
     def get_game_for_update(self, game_id: int) -> GameSnapshot | None:
@@ -98,6 +99,13 @@ class GameRepository(BaseRepository):
         game.result_status = "FOR_ENCODING"
         db.session.flush()
         return self._game_data(game)
+
+    def advance_stats_version(self, game_id: int) -> None:
+        game = db.session.get(Game, game_id)
+        if game is None:
+            raise LookupError("Game not found.")
+        game.stats_version += 1
+        db.session.flush()
 
     def finalize_result(self, game_id: int, actor_id: int, now: datetime) -> GameData:
         game = db.session.get(Game, game_id)
@@ -203,4 +211,5 @@ class GameRepository(BaseRepository):
             "away_score": game.away_score,
             "finalized_at": game.finalized_at.isoformat() if game.finalized_at else None,
             "finalized_by": game.finalized_by,
+            "stats_version": game.stats_version,
         }

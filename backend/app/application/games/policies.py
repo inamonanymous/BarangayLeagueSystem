@@ -11,7 +11,17 @@ class ScheduleConflictError(ValueError):
     pass
 
 
+class StaleStatsError(ValueError):
+    pass
+
+
 class GamePolicy(BasePolicy):
+    def validate_stats_version(self, game: GameSnapshot, expected: int) -> None:
+        if game.stats_version != expected:
+            raise StaleStatsError(
+                "Someone else saved changes to this game after you opened it. Check the latest data and try again."
+            )
+
     def validate_schedule(
         self, venue: str, starts_at: datetime, ends_at: datetime,
     ) -> tuple[str, str]:

@@ -91,7 +91,7 @@ class StatisticsRepository:
             ))
         if set(participants_by_player) - seen:
             raise ValueError("A recorded participant no longer belongs to a game roster.")
-        return GameStatistics(configuration=configuration, teams=teams)
+        return GameStatistics(stats_version=game.stats_version, configuration=configuration, teams=teams)
 
     def replace_game_statistics(self, game_id: int, sport_id: int, teams: list[TeamStatisticsInput]) -> None:
         participant_ids = db.session.query(GameParticipant.id).filter_by(game_id=game_id)

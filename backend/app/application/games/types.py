@@ -39,6 +39,7 @@ class GameSnapshot:
     away_score: int | None
     finalized_at: datetime | None
     finalized_by: int | None
+    stats_version: int
 
 
 class GameData(TypedDict):
@@ -54,6 +55,7 @@ class GameData(TypedDict):
     away_score: int | None
     finalized_at: str | None
     finalized_by: int | None
+    stats_version: int
 
 
 class StandingData(TypedDict):

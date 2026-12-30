@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getApiErrorMessage } from '../../shared/api/errors'
+import { getApiErrorMessage, isConflictError } from '../../shared/api/errors'
 import { saveGameStatistics, type GameStatisticsInput } from '../../shared/api/statistics'
 import { queryKeys } from '../../shared/queryKeys'
 import { type TableFilterState } from '../../shared/components/TableFilters'
@@ -20,6 +20,7 @@ export function useGameStatistics(gameId: number, onEditingChange: (editing: boo
   const query = useQuery({ ...gameStatisticsOptions(gameId), enabled: open, staleTime: seasonDataStaleTime })
   const save = useMutation({
     mutationFn: (input: GameStatisticsInput) => saveGameStatistics(gameId, {
+      stats_version: input.stats_version,
       teams: input.teams.map((team) => ({
         ...team,
         players: team.players.map((player) => ({
@@ -27,20 +28,35 @@ export function useGameStatistics(gameId: number, onEditingChange: (editing: boo
         })),
       })),
     }),
-    onSuccess: async () => {
+    onSuccess: async (saved) => {
+      client.setQueryData(key, saved)
       setDraft(null)
-      onEditingChange(false)
       await Promise.all([
-        client.invalidateQueries({ queryKey: key }),
         client.invalidateQueries({ queryKey: queryKeys.sportStatistics.all }),
         onSaved(),
       ])
+      // Finalize stays disabled until the game has its new version.
+      onEditingChange(false)
     },
+    // The draft is kept so the encoder can still read what they typed.
+    onError: async (error) => { if (isConflictError(error)) await onSaved() },
   })
   const message = getApiErrorMessage(save.error, 'Could not save player statistics.')
+  const conflict = isConflictError(save.error)
+  const closeDraft = () => {
+    setDraft(null)
+    setValidationError('')
+    onEditingChange(false)
+  }
+  const discardAndReload = async () => {
+    save.reset()
+    closeDraft()
+    await onSaved()
+  }
 
   return {
     open, setOpen, draft, setDraft, selectedTeamId, setSelectedTeamId, validationError, setValidationError,
     tableFilters, focusedPlayer, setFocusedPlayer, setTeamFilters, query, save, message,
+    conflict, closeDraft, discardAndReload,
   }
 }

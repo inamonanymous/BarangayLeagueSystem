@@ -36,6 +36,7 @@ function GameStatisticsPanel({ gameId, homeTeamId, awayTeamId, canEdit, onEditin
   const {
     open, setOpen, draft, setDraft, selectedTeamId, setSelectedTeamId, validationError, setValidationError,
     tableFilters, focusedPlayer, setFocusedPlayer, setTeamFilters, query, save, message,
+    conflict, closeDraft, discardAndReload,
   } = useGameStatistics(gameId, onEditingChange, onSaved)
 
   return (
@@ -90,7 +91,7 @@ function GameStatisticsPanel({ gameId, homeTeamId, awayTeamId, canEdit, onEditin
                     {query.data.configuration.allow_team_points ? <label className="box-score-team-points">Unattributed team points
                       <input type="number" min="0" max="2147483647" step="1" value={team.team_points ?? ''} onChange={(event) => {
                         const value = event.target.value
-                        setDraft({ teams: draft.teams.map((item, i) => i === teamIndex ? { ...item, team_points: value === '' ? null : Number(value) } : item) })
+                        setDraft({ ...draft, teams: draft.teams.map((item, i) => i === teamIndex ? { ...item, team_points: value === '' ? null : Number(value) } : item) })
                       }} />
                     </label> : null}
                     {!team.players.length ? <p>No players on this roster.</p> : (
@@ -110,6 +111,7 @@ function GameStatisticsPanel({ gameId, homeTeamId, awayTeamId, canEdit, onEditin
                             const playerData = teamData?.players.find((item) => item.player_id === player.player_id)
                             const playerName = playerData?.name ?? `Player #${player.player_id}`
                             const updatePlayer = (change: typeof player) => setDraft({
+                              ...draft,
                               teams: draft.teams.map((item, i) => i === teamIndex ? {
                                 ...item, players: item.players.map((entry, j) => j === playerIndex ? change : entry),
                               } : item),
@@ -145,9 +147,10 @@ function GameStatisticsPanel({ gameId, homeTeamId, awayTeamId, canEdit, onEditin
                 }
               })} />
             {validationError ? <p role="alert">{validationError}</p> : null}
-            <button type="submit" disabled={save.isPending}>Save player statistics</button>
-            <button type="button" disabled={save.isPending} onClick={() => { setDraft(null); setValidationError(''); onEditingChange(false) }}>Cancel</button>
+            <button type="submit" disabled={save.isPending || conflict}>Save player statistics</button>
+            <button type="button" disabled={save.isPending} onClick={closeDraft}>Cancel</button>
             {save.isError ? <p role="alert">{message}</p> : null}
+            {conflict ? <button type="button" disabled={save.isPending} onClick={discardAndReload}>Discard my entries and load latest</button> : null}
           </form>
         ) : <>
           {query.data.teams.map((team) => {
@@ -186,11 +189,11 @@ function GameStatisticsPanel({ gameId, homeTeamId, awayTeamId, canEdit, onEditin
               </>
             )}
           </div>})}
-          {canEdit && query.data.configuration.types.length ? <button type="button" onClick={() => {
+          {canEdit && query.data.configuration.types.length ? <button type="button" disabled={save.isPending} onClick={() => {
             save.reset()
             setSelectedTeamId(null)
             setValidationError('')
-            setDraft({ teams: query.data.teams.map((team) => ({
+            setDraft({ stats_version: query.data.stats_version, teams: query.data.teams.map((team) => ({
               team_id: team.team_id, team_points: team.team_points,
               players: team.players.map(({ player_id, status, values }) => ({ player_id, status, values: { ...values } })),
             })) })

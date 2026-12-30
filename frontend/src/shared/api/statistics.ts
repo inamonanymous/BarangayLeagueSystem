@@ -16,6 +16,7 @@ export interface StatisticConfiguration {
 }
 
 export interface GameStatistics {
+  stats_version: number
   configuration: StatisticConfiguration
   teams: {
     team_id: number
@@ -37,6 +38,7 @@ export type StatisticConfigurationInput = {
 }
 
 export type GameStatisticsInput = {
+  stats_version: number
   teams: {
     team_id: number
     team_points: number | null

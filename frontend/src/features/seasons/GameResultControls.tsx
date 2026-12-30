@@ -16,8 +16,8 @@ interface Props {
 
 function GameResultControls({ game, divisionId, homeTeamName, awayTeamName, isAdmin, canEncode, seasonStatus }: Props) {
   const model = useGameResult(game, divisionId, seasonStatus)
-  const { editing, setEditing, setHome, setAway, reopening, setReopening, setEditingStatistics,
-    editingStatistics, refresh, statistics, save, finalize, reopen, error, message,
+  const { editing, startEditing, reopening, setReopening, setEditingStatistics,
+    editingStatistics, refresh, statistics, finalize, reopen, error, message,
     canEnterScores, canChange, scoringFromStatistics, busy } = model
 
   return (
@@ -32,10 +32,7 @@ function GameResultControls({ game, divisionId, homeTeamName, awayTeamName, isAd
       {canEncode && canEnterScores && game.result_status !== 'FINALIZED' && statistics.isSuccess && !scoringFromStatistics ? (
         editing ? (
           <GameScoreForm model={model} homeTeamName={homeTeamName} awayTeamName={awayTeamName} />
-        ) : <button type="button" disabled={busy || editingStatistics} onClick={() => {
-          setHome(game.home_score?.toString() ?? ''); setAway(game.away_score?.toString() ?? '')
-          save.reset(); setEditing(true)
-        }}>Enter or edit scores</button>
+        ) : <button type="button" disabled={busy || editingStatistics} onClick={startEditing}>Enter or edit scores</button>
       ) : null}
       <GameStatisticsPanel gameId={game.id} homeTeamId={game.home_team_id} awayTeamId={game.away_team_id}
         canEdit={canEncode && canEnterScores && !editing && game.result_status !== 'FINALIZED'}

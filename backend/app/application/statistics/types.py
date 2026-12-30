@@ -44,5 +44,6 @@ class TeamStatistics(TypedDict):
 
 
 class GameStatistics(TypedDict):
+    stats_version: int
     configuration: StatisticConfiguration
     teams: list[TeamStatistics]

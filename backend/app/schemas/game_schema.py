@@ -14,7 +14,11 @@ class ScheduleGameSchema(RescheduleGameSchema):
     away_team_id = fields.Integer(required=True, validate=validate.Range(min=1))
 
 
-class GameResultSchema(BaseSchema):
+class FinalizeGameSchema(BaseSchema):
+    stats_version = fields.Integer(required=True, strict=True, validate=validate.Range(min=0))
+
+
+class GameResultSchema(FinalizeGameSchema):
     home_score = fields.Integer(required=True, strict=True, validate=validate.Range(min=0, max=2147483647))
     away_score = fields.Integer(required=True, strict=True, validate=validate.Range(min=0, max=2147483647))
 

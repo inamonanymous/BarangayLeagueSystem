@@ -89,6 +89,9 @@ The frontend Axios client uses `/api/v1` as its base path and sends session cook
 | Sport statistics | `GET` / `PUT` | `/api/v1/season-sports/{sportId}/statistics-configuration` | View or configure required statistics and score matching; only an Administrator may update. |
 | Game statistics | `GET` / `PUT` | `/api/v1/games/{gameId}/statistics` | View or save participation and statistics; Administrator or Encoder saves after the game ends in an Ongoing season. |
 | Finalize result | `POST` | `/api/v1/games/{gameId}/finalize` | Administrator finalizes an entered result. |
+
+Result, game statistics and finalize writes send the `stats_version` they were
+loaded with. HTTP 409 means the game changed since; load the latest data.
 | Reopen result | `POST` | `/api/v1/games/{gameId}/reopen` | Administrator reopens with a reason and records prior finalization details. |
 | View standings | `GET` | `/api/v1/season-sport-divisions/{assignmentId}/standings` | Public wins and losses derived from finalized games. |
 | Edit team | `PUT` | `/api/v1/season-teams/{teamId}` | Edit team details during Registration. Administrator access is required. |

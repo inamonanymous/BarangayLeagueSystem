@@ -3,6 +3,7 @@ from marshmallow import ValidationError
 
 from app.application.common.decorators.authorization import admin_or_encoder_required, admin_required
 from app.application.common.responses.api_response import error_response, success_response
+from app.application.games.services import StaleStatsError
 from app.application.statistics.services import StatisticsService
 from app.schemas.statistics_schema import GameStatisticsSchema, StatisticConfigurationSchema
 
@@ -56,11 +57,13 @@ def save_game_statistics(game_id: int):
         return error_response("A JSON request body is required.", status_code=400)
     try:
         data = GameStatisticsSchema().load(payload)
-        result = StatisticsService().save_game_statistics(game_id, data["teams"])
+        result = StatisticsService().save_game_statistics(game_id, data["teams"], data["stats_version"])
     except ValidationError as exc:
         return error_response("Validation failed.", status_code=400, errors=exc.messages)
     except LookupError as exc:
         return error_response(str(exc), status_code=404)
+    except StaleStatsError as exc:
+        return error_response(str(exc), status_code=409)
     except ValueError as exc:
         return error_response(str(exc), status_code=400)
     return success_response("Game statistics saved.", result)

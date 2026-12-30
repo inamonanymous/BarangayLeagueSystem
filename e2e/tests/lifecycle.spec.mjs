@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import { Login } from '../components/Login.mjs'
 
 test('FLOW-01 positive and negative: league setup through finalized standings', async ({ page }) => {
-  test.setTimeout(90000)
+  test.setTimeout(150000)
   await new Login(page).signIn()
   await page.goto('/seasons')
   await page.getByLabel('Season name').fill('Browser Lifecycle')
@@ -134,20 +134,77 @@ test('FLOW-01 positive and negative: league setup through finalized standings', 
   await page.getByRole('button', { name: 'Schedule game' }).click()
   await expect(page.getByText('Game scheduled.')).toBeVisible()
   await page.locator('.schedule-entry').filter({ hasText: 'Example Court' }).getByRole('link', { name: 'View game details' }).click()
-  await page.getByRole('button', { name: 'Edit player statistics' }).click()
-  await page.getByLabel('Participation for Test Red').selectOption('PLAYED')
-  await page.getByLabel('Points (required) for Test Red').fill('10')
-  await page.getByRole('tab', { name: 'Browser Blue (Away)' }).click()
-  await page.getByLabel('Participation for Test Blue').selectOption('PLAYED')
-  await page.getByLabel('Points (required) for Test Blue').fill('5')
-  await page.getByRole('button', { name: 'Save player statistics' }).click()
+  const enterStatistics = async (screen, red, blue) => {
+    await screen.getByRole('button', { name: 'Edit player statistics' }).click()
+    await screen.getByLabel('Participation for Test Red').selectOption('PLAYED')
+    await screen.getByLabel('Points (required) for Test Red').fill(red)
+    await screen.getByRole('tab', { name: 'Browser Blue (Away)' }).click()
+    await screen.getByLabel('Participation for Test Blue').selectOption('PLAYED')
+    await screen.getByLabel('Points (required) for Test Blue').fill(blue)
+  }
+  const saveFromSecondEncoder = async (red, blue) => {
+    const other = await page.context().newPage()
+    await other.goto(page.url())
+    await enterStatistics(other, red, blue)
+    await other.getByRole('button', { name: 'Save player statistics' }).click()
+    await expect(other.getByText(`Home: ${red} – Away: ${blue}`, { exact: false })).toBeVisible()
+    await other.close()
+  }
+  const saveStatistics = page.getByRole('button', { name: 'Save player statistics' })
+  const staleWarning = page.getByRole('alert').filter({ hasText: 'Someone else saved changes' })
+
+  // An outdated save is rejected and keeps what the first encoder typed.
+  await enterStatistics(page, '10', '5')
+  await saveFromSecondEncoder('2', '1')
+  await saveStatistics.click()
+  await expect(staleWarning).toBeVisible()
+  await expect(saveStatistics).toBeDisabled()
+  await expect(page.getByLabel('Points (required) for Test Blue')).toHaveValue('5')
+  await expect(page.getByText('Home: 2 – Away: 1', { exact: false })).toBeVisible()
+  await page.getByRole('button', { name: 'Discard my entries and load latest' }).click()
+  await expect(staleWarning).toBeHidden()
+  await enterStatistics(page, '10', '5')
+  await saveStatistics.click()
   await expect(page.getByText('Result: FOR_ENCODING', { exact: false })).toBeVisible()
+  await expect(page.getByText('Home: 10 – Away: 5', { exact: false })).toBeVisible()
+
+  // Finalize is rejected when the screen is outdated, then succeeds on the refreshed data.
+  await saveFromSecondEncoder('11', '6')
+  await page.getByRole('button', { name: 'Finalize result' }).click()
+  await expect(staleWarning).toBeVisible()
+  await expect(page.getByText('Result: FOR_ENCODING · Home: 11 – Away: 6', { exact: false })).toBeVisible()
+  await saveFromSecondEncoder('10', '5')
+  await page.reload()
   await page.getByRole('button', { name: 'Finalize result' }).click()
   await expect(page.getByText('Result: FINALIZED', { exact: false })).toBeVisible()
   await page.getByRole('button', { name: 'Reopen result' }).click()
   await page.getByLabel('Reason for reopening').fill('Correct the game record')
   await page.getByRole('button', { name: 'Reopen result' }).click()
   await expect(page.getByText('Result: FOR_ENCODING', { exact: false })).toBeVisible()
+
+  // Manual scoring is simulated here because this league scores from statistics.
+  await page.route('**/api/v1/games/*/statistics', async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    body.data.configuration.types.forEach((type) => { type.is_scoring = false })
+    await route.fulfill({ response, json: body })
+  })
+  await page.route('**/api/v1/games/*/result', (route) => route.fulfill({
+    status: 409, json: { message: 'Someone else saved changes to this game after you opened it.' },
+  }))
+  await page.reload()
+  await page.getByRole('button', { name: 'Enter or edit scores' }).click()
+  await page.getByLabel('Home score').fill('42')
+  await page.getByRole('button', { name: 'Save scores' }).click()
+  await expect(staleWarning).toBeVisible()
+  await expect(page.getByLabel('Home score')).toHaveValue('42')
+  await expect(page.getByRole('button', { name: 'Save scores' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Discard my scores and load latest' }).click()
+  await expect(page.getByLabel('Home score')).toBeHidden()
+  await expect(staleWarning).toBeHidden()
+  await page.unrouteAll({ behavior: 'wait' })
+  await page.reload()
+
   await page.getByRole('button', { name: 'Finalize result' }).click()
   await expect(page.getByText('Result: FINALIZED', { exact: false })).toBeVisible()
   await page.getByRole('link', { name: /Browser Lifecycle/ }).click()

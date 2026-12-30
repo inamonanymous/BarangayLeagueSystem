@@ -5,6 +5,10 @@ export interface ApiErrorResponse {
   errors?: Record<string, string[]>
 }
 
+export function isConflictError(error: unknown): boolean {
+  return error instanceof AxiosError && error.response?.status === 409
+}
+
 export function getApiErrorMessage(
   error: unknown,
   fallback: string,

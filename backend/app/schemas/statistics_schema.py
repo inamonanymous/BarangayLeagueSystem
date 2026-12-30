@@ -29,4 +29,5 @@ class TeamStatisticsSchema(BaseSchema):
 
 
 class GameStatisticsSchema(BaseSchema):
+    stats_version = fields.Integer(required=True, strict=True, validate=validate.Range(min=0))
     teams = fields.List(fields.Nested(TeamStatisticsSchema), required=True, validate=validate.Length(equal=2))

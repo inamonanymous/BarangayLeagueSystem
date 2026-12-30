@@ -1,6 +1,6 @@
 # Live Game Recording and Configurable Scoring
 
-> **Status: Planned. Nothing in this document is implemented yet.**
+> **Status: In progress. LR-1 is implemented; everything else is planned.**
 > Changes to this design are logged in [revision-history.md](../revision-history.md).
 
 ## 1. Goal
@@ -12,8 +12,8 @@ supported.
 ## 2. Current behaviour and its limits
 
 - `PUT /api/v1/games/{id}/statistics` replaces all statistics of a game with the
-  submitted sheet. A save from an outdated copy silently erases another
-  encoder's work.
+  submitted sheet. Since LR-1, a save from an outdated copy is rejected instead
+  of erasing another encoder's work, but the second encoder must re-enter it.
 - A sport has configurable statistics, with at most one scoring statistic.
 - Scores are two whole numbers. There is no support for sets or for points
   given to the opponent by a player's action.
@@ -45,8 +45,11 @@ A finalized game accepts no entries or voids until an Administrator reopens it.
 - During a live game, each team is assigned to an encoder, and the server rejects
   entries for a team the user is not assigned to. An Administrator may record
   for either team.
-- Sheet saves carry the `stats_version` they were loaded with. An outdated
-  version is rejected with HTTP 409.
+- Sheet saves, manual score saves and finalization carry the `stats_version`
+  they were loaded with. An outdated version is rejected with HTTP 409. Saves
+  increase the version. The screen keeps the typed values until the encoder
+  chooses to load the latest data; there is no forced overwrite. Entry log
+  writes (LR-4) must increase the version too.
 
 ### 3.3 Scoring is configuration
 
@@ -108,7 +111,9 @@ saved as `SHEET` entries.
 
 | Method and path | Purpose | Role |
 | --- | --- | --- |
-| `PUT /games/{id}/statistics` (change) | Require `stats_version`; write differences as entries. | Administrator, Encoder |
+| `PUT /games/{id}/statistics` (change) | Require `stats_version` (done, LR-1); write differences as entries (LR-4). | Administrator, Encoder |
+| `PUT /games/{id}/result` (change) | Require `stats_version` (done, LR-1). | Administrator, Encoder |
+| `POST /games/{id}/finalize` (change) | Require `stats_version` (done, LR-1). | Administrator |
 | `PUT /season-sports/{id}/scoring-configuration` | Save method, settings and actions. | Administrator |
 | `POST /games/{id}/live` / `DELETE /games/{id}/live` | Start or end live recording, assign encoders. | Administrator |
 | `POST /games/{id}/events` | Add one entry. Repeating a `client_event_id` is safe. | Assigned Encoder, Administrator |
@@ -154,7 +159,7 @@ Do them in order. Each ends with tests, updated documents and its own commit.
 
 | ID | Milestone | Done when |
 | --- | --- | --- |
-| LR-1 | Stop silent overwrites with `stats_version` | A stale save returns 409 and nothing is lost. |
+| LR-1 | Stop silent overwrites with `stats_version` (**done**) | A stale save returns 409 and nothing is lost. |
 | LR-2 | Scoring methods and set scores | Total, sets and declared games finalize correctly. |
 | LR-3 | Configurable actions | An Administrator builds buttons for a sport without code changes. |
 | LR-4 | Entry log, totals, undo and corrections | Totals always equal non-voided entries; retries add nothing. |

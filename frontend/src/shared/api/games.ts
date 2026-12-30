@@ -13,6 +13,7 @@ export interface ScheduledGame {
   away_score: number | null
   finalized_at: string | null
   finalized_by: number | null
+  stats_version: number
 }
 
 export type GameScheduleDetails = Pick<ScheduledGame, 'venue' | 'starts_at' | 'ends_at'>
@@ -33,13 +34,13 @@ export async function getStandings(assignmentId: number): Promise<Standing[]> {
   return response.data.data
 }
 
-export async function saveGameResult(gameId: number, home_score: number, away_score: number): Promise<ScheduledGame> {
-  const response = await api.put<ApiResponse<ScheduledGame>>(`/games/${gameId}/result`, { home_score, away_score })
+export async function saveGameResult(gameId: number, home_score: number, away_score: number, stats_version: number): Promise<ScheduledGame> {
+  const response = await api.put<ApiResponse<ScheduledGame>>(`/games/${gameId}/result`, { home_score, away_score, stats_version })
   return response.data.data
 }
 
-export async function finalizeGame(gameId: number): Promise<ScheduledGame> {
-  const response = await api.post<ApiResponse<ScheduledGame>>(`/games/${gameId}/finalize`)
+export async function finalizeGame(gameId: number, stats_version: number): Promise<ScheduledGame> {
+  const response = await api.post<ApiResponse<ScheduledGame>>(`/games/${gameId}/finalize`, { stats_version })
   return response.data.data
 }
 

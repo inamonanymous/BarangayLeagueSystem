@@ -51,7 +51,7 @@ This roadmap describes the current implementation and proposed next milestones. 
    - [x] Back up, restore-test and migrate the local database.
    - [ ] Manually verify results, statistics and standings; back up and migrate other target databases separately.
 4. **Live game recording** ([REV-001](revision-history.md), [design](backend/09-live-game-recording-v1.md)); do before playoffs
-   - [ ] LR-1: stop stale saves from overwriting statistics.
+   - [x] LR-1: stop stale saves from overwriting statistics.
    - [ ] LR-2: scoring methods and set scores.
    - [ ] LR-3: configurable actions.
    - [ ] LR-4: entry log, undo and corrections.

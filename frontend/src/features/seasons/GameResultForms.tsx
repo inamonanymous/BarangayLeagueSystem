@@ -3,13 +3,14 @@ import type { useGameResult } from './useGameResult'
 type Model = ReturnType<typeof useGameResult>
 
 export function GameScoreForm({ model, homeTeamName, awayTeamName }: { model: Model; homeTeamName: string; awayTeamName: string }) {
-  const { home, setHome, away, setAway, setEditing, save, busy } = model
+  const { home, setHome, away, setAway, setEditing, save, busy, conflict, discardAndReload } = model
   return (
     <form onSubmit={(event) => { event.preventDefault(); save.mutate() }}>
             <label>Home score ({homeTeamName}) <input required type="number" min="0" step="1" value={home} onChange={(event) => setHome(event.target.value)} /></label>
             <label>Away score ({awayTeamName}) <input required type="number" min="0" step="1" value={away} onChange={(event) => setAway(event.target.value)} /></label>
-            <button type="submit" disabled={busy}>Save scores</button>
+            <button type="submit" disabled={busy || conflict}>Save scores</button>
             <button type="button" onClick={() => setEditing(false)}>Cancel</button>
+            {conflict ? <button type="button" disabled={busy} onClick={discardAndReload}>Discard my scores and load latest</button> : null}
           </form>
   )
 }

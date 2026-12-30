@@ -1,7 +1,9 @@
 from datetime import datetime, timezone
 
 from app.application.common.utils.base_classes import BaseService
-from app.application.games.policies import GamePolicy, ScheduleConflictError as ScheduleConflictError
+from app.application.games.policies import (
+    GamePolicy, ScheduleConflictError as ScheduleConflictError, StaleStatsError as StaleStatsError,
+)
 from app.application.games.types import DivisionSnapshot, GameData, GameSnapshot, StandingData
 from app.application.statistics.policies import StatisticsPolicy
 from app.infrastructure.database.game_repository import GameRepository
@@ -48,22 +50,25 @@ class GameService(BaseService):
         self.policy.validate_result_window(season, game, datetime.now(), score_entry=score_entry)
         return game, assignment
 
-    def save_result(self, game_id: int, home_score: int, away_score: int) -> GameData:
+    def save_result(self, game_id: int, home_score: int, away_score: int, stats_version: int) -> GameData:
         self.policy.validate_result_scores(home_score, away_score, allow_tie=True)
         with self.unit_of_work:
             self.repository.lock_schedule()
             game, assignment = self.result_game_for_update(game_id, score_entry=True)
+            self.policy.validate_stats_version(game, stats_version)
             self.policy.validate_result_editable(game)
             configuration = self.statistics_repository.configuration(assignment.season_sport_id)
             if any(stat["is_scoring"] for stat in configuration["types"]):
                 raise ValueError("Edit player statistics to update the game scores.")
+            self.repository.advance_stats_version(game_id)
             result = self.repository.save_result(game_id, home_score, away_score)
         return result
 
-    def finalize_result(self, game_id: int, actor_id: int) -> GameData:
+    def finalize_result(self, game_id: int, actor_id: int, stats_version: int) -> GameData:
         with self.unit_of_work:
             self.repository.lock_schedule()
             game, assignment = self.result_game_for_update(game_id)
+            self.policy.validate_stats_version(game, stats_version)
             self.policy.validate_finalization(game)
             statistics = self.statistics_repository.game_statistics(game, assignment.season_sport_id)
             self.statistics_policy.validate_finalization(game, statistics)

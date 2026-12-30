@@ -3,14 +3,17 @@ from marshmallow import ValidationError
 
 from app.application.common.decorators.authorization import admin_or_encoder_required, admin_required
 from app.application.common.responses.api_response import error_response, success_response
-from app.application.games.services import GameService, ScheduleConflictError
-from app.schemas.game_schema import GameResultSchema, ReopenGameSchema, RescheduleGameSchema, ScheduleGameSchema
+from app.application.games.services import GameService, ScheduleConflictError, StaleStatsError
+from app.schemas.game_schema import (
+    FinalizeGameSchema, GameResultSchema, ReopenGameSchema, RescheduleGameSchema, ScheduleGameSchema,
+)
 
 
 games_bp = Blueprint("games", __name__)
 schedule_game_schema = ScheduleGameSchema()
 reschedule_game_schema = RescheduleGameSchema()
 game_result_schema = GameResultSchema()
+finalize_game_schema = FinalizeGameSchema()
 reopen_game_schema = ReopenGameSchema()
 
 
@@ -82,6 +85,8 @@ def save_game_result(game_id: int):
         return error_response("Validation failed.", status_code=400, errors=exc.messages)
     except LookupError as exc:
         return error_response(str(exc), status_code=404)
+    except StaleStatsError as exc:
+        return error_response(str(exc), status_code=409)
     except ValueError as exc:
         return error_response(str(exc), status_code=400)
     return success_response("Game result saved.", game)
@@ -90,10 +95,18 @@ def save_game_result(game_id: int):
 @games_bp.post("/games/<int:game_id>/finalize")
 @admin_required
 def finalize_game(game_id: int):
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return error_response("A JSON request body is required.", status_code=400)
     try:
-        game = GameService().finalize_result(game_id, session["user_id"])
+        data = finalize_game_schema.load(payload)
+        game = GameService().finalize_result(game_id, session["user_id"], data["stats_version"])
+    except ValidationError as exc:
+        return error_response("Validation failed.", status_code=400, errors=exc.messages)
     except LookupError as exc:
         return error_response(str(exc), status_code=404)
+    except StaleStatsError as exc:
+        return error_response(str(exc), status_code=409)
     except ValueError as exc:
         return error_response(str(exc), status_code=400)
     return success_response("Game finalized.", game)

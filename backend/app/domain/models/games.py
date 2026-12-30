@@ -26,6 +26,7 @@ class Game(db.Model):
     away_score = db.Column(db.Integer, nullable=True)
     finalized_at = db.Column(db.DateTime, nullable=True)
     finalized_by = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    stats_version = db.Column(db.Integer, nullable=False, default=0, server_default="0")
 
     def to_dict(self) -> dict:
         return {
@@ -41,6 +42,7 @@ class Game(db.Model):
             "away_score": self.away_score,
             "finalized_at": self.finalized_at.isoformat() if self.finalized_at else None,
             "finalized_by": self.finalized_by,
+            "stats_version": self.stats_version,
         }
 
 

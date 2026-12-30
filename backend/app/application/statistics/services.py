@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from sqlalchemy.exc import IntegrityError
 
 from app.application.games.services import GameService
@@ -49,11 +51,14 @@ class StatisticsService:
             raise LookupError("Season division assignment not found.")
         return self.repository.game_statistics(game, division.season_sport_id)
 
-    def save_game_statistics(self, game_id: int, teams: list[TeamStatisticsInput]) -> GameStatistics:
+    def save_game_statistics(
+        self, game_id: int, teams: list[TeamStatisticsInput], stats_version: int,
+    ) -> GameStatistics:
         with self.unit_of_work:
             self.games.lock_schedule()
             game_service = GameService(repository=self.games, unit_of_work=self.unit_of_work)
             game, division = game_service.result_game_for_update(game_id, score_entry=True)
+            game_service.policy.validate_stats_version(game, stats_version)
             game_service.policy.validate_result_editable(game)
             current = self.repository.game_statistics(game, division.season_sport_id)
             self.policy.validate_draft(current, teams)
@@ -64,6 +69,9 @@ class StatisticsService:
             self.repository.replace_game_statistics(game_id, division.season_sport_id, teams)
             if scores is not None:
                 self.games.save_result(game_id, home_score, away_score)
-            result = self.repository.game_statistics(game, division.season_sport_id)
+            self.games.advance_stats_version(game_id)
+            result = self.repository.game_statistics(
+                replace(game, stats_version=game.stats_version + 1), division.season_sport_id,
+            )
         return result
 

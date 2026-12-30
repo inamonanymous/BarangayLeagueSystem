@@ -24,7 +24,7 @@ This file separates the documented Version 1 target from what is currently imple
 
 | Revision | Area | Status |
 | --- | --- | --- |
-| [REV-001](../revision-history.md) | [Live game recording and configurable scoring](09-live-game-recording-v1.md), milestones LR-1 to LR-6 | Not started. Until LR-1, saving an outdated statistics sheet can overwrite another user's entries. |
+| [REV-001](../revision-history.md) | [Live game recording and configurable scoring](09-live-game-recording-v1.md), milestones LR-1 to LR-6 | LR-1 done: outdated statistics, score and finalize requests return 409. LR-2 to LR-6 not started. |
 
 ## Implemented Tables
 

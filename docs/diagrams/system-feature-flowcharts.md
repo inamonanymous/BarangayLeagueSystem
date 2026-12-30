@@ -418,14 +418,14 @@ flowchart TD
     I --> J
     J --> K{"Relevant mutation or Refresh data?"}
     K -->|"Yes"| L["Invalidate affected queries and reload active data"]
-    K -->|"No"| M["Reuse data until it becomes stale"]
-    M --> N["A later selection, page return, or browser refocus can refetch"]
+    K -->|"No"| M["Keep team and roster data; other season data becomes stale after one minute"]
 ```
 
-Season-page data has a one-minute freshness period. Expiry itself is not a
-polling timer: updates made elsewhere are not pushed live. **Refresh data**
-checks immediately; a browser reload starts a new in-memory cache. Hidden tab
-panels stay mounted to preserve drafts, but their queries are disabled.
+Teams, rosters and available players in Teams & rosters do not expire; they
+reload after a related change, **Refresh data**, login, logout or a browser
+reload. Other season-page data has a one-minute freshness period. Expiry is not a
+polling timer: updates made elsewhere are not pushed live. Hidden tab panels stay
+mounted to preserve drafts, but their queries are disabled.
 
 ## 15. Main data relationships
 

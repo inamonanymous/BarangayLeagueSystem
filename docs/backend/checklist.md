@@ -9,7 +9,7 @@ Last reviewed: **2026-12-17**
 - [x] Flask app, configuration, SQLAlchemy, Flask-Migrate, Marshmallow, and API response helpers.
 - [x] Session authentication and role-based authorization for administrative actions.
 - [~] Migration chain: existing development databases can be migrated, but the initial migration requires a legacy `users` table.
-- [ ] Supported clean-database and initial Administrator bootstrap.
+- [x] Supported empty MySQL database and initial Administrator bootstrap.
 - [ ] Structured logging, persistent idempotency, and production deployment configuration.
 - [ ] Swagger/OpenAPI and Docker, if adopted for the project.
 
@@ -38,14 +38,14 @@ Last reviewed: **2026-12-17**
 - [ ] Season/career statistics and leaderboards.
 - [ ] Playoffs, audit logs, and reports.
 - [ ] Independent voter-registration source, if required by the agreed policy.
-- [ ] **Frontend code reorganization** - Separation of concerns, reusable components, organized styling (see FRONTEND_CLEANUP_RECOMMENDATIONS.md)
+- [ ] **Frontend code reorganization** - Separation of concerns, reusable components, organized styling (see [frontend-cleanup-tracker.xlsx](../frontend/frontend-cleanup-tracker.xlsx)).
 
 ## Verification and release
 
 - [~] Unit and API integration tests exist for implemented slices; full workflow coverage remains.
 - [ ] Functional and regression testing across a complete season.
-- [ ] Database-level protection against concurrent active seasons.
-- [ ] Resolve fresh-install migrations, soft-delete, eligibility, and other issues in the [alignment tracker](implementation-alignment.md).
+- [x] Database-level protection against concurrent active seasons.
+- [ ] Resolve soft-delete, eligibility, and other issues in the [alignment tracker](implementation-alignment.md).
 - [ ] Remove tracked runtime/session files and dependencies, configure production, and document deployment.
 
 ## Current Session Progress (2026-12-01)
@@ -68,7 +68,7 @@ Last reviewed: **2026-12-17**
 - ✅ Accessibility: COMPLIANT
 
 ### Next Frontend Work:
-See FRONTEND_CLEANUP_RECOMMENDATIONS.md for detailed 5-phase refactoring plan to align with backend architecture.
+See [frontend-cleanup-tracker.xlsx](../frontend/frontend-cleanup-tracker.xlsx) for the tracked 5-phase refactoring plan to align with the backend architecture.
 
 **Estimated Effort:** 13-18 hours across 5 phases
 **Priority:** High (improves testability, reusability, maintainability)

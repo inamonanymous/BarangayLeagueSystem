@@ -105,6 +105,7 @@ def test_player_season_stats_filter_by_season_sport(client):
     sports = [SeasonSport(season_id=season.id, name=name) for name in ("Basketball", "Volleyball")]
     db.session.add_all(sports)
     db.session.flush()
+    player_teams = []
     for sport, team_name, stat_name, value in zip(
         sports, ("Warriors", "Spikers"), ("Points", "Kills"), (20, 7)
     ):
@@ -113,6 +114,7 @@ def test_player_season_stats_filter_by_season_sport(client):
         db.session.add(division)
         db.session.flush()
         team = SeasonTeam(season_sport_division_id=division.id, name=team_name, barangay="Demo")
+        player_teams.append(team)
         opponent = SeasonTeam(season_sport_division_id=division.id, name=f"{team_name} Opponent", barangay="Demo")
         db.session.add_all([team, opponent, SportStatisticConfiguration(season_sport_id=sport.id)])
         db.session.flush()
@@ -127,13 +129,70 @@ def test_player_season_stats_filter_by_season_sport(client):
         db.session.add(participant)
         db.session.flush()
         db.session.add(PlayerGameStatistic(participant_id=participant.id, statistic_type_id=stat.id, value=value))
+    for status, participation in (("FOR_ENCODING", "PLAYED"), ("FINALIZED", "DNP")):
+        extra_game = Game(
+            season_sport_division_id=division.id, home_team_id=team.id, away_team_id=opponent.id,
+            venue="Court", venue_key="court", starts_at=datetime(2026, 1, 2, 10),
+            ends_at=datetime(2026, 1, 2, 11), result_status=status,
+        )
+        db.session.add(extra_game)
+        db.session.flush()
+        extra_participant = GameParticipant(
+            game_id=extra_game.id, team_id=team.id, player_id=player.id, status=participation
+        )
+        db.session.add(extra_participant)
+        db.session.flush()
+        db.session.add(PlayerGameStatistic(
+            participant_id=extra_participant.id, statistic_type_id=stat.id, value=100
+        ))
+    no_stats_game = Game(
+        season_sport_division_id=division.id, home_team_id=team.id, away_team_id=opponent.id,
+        venue="Court", venue_key="court", starts_at=datetime(2026, 1, 3, 10),
+        ends_at=datetime(2026, 1, 3, 11), result_status="FINALIZED",
+    )
+    db.session.add(no_stats_game)
+    db.session.flush()
+    db.session.add(GameParticipant(
+        game_id=no_stats_game.id, team_id=team.id, player_id=player.id, status="PLAYED"
+    ))
+    other_season = Season(name="Other Statistics Season", year=2025)
+    db.session.add(other_season)
+    db.session.flush()
+    other_sport = SeasonSport(season_id=other_season.id, name="Volleyball")
+    db.session.add(other_sport)
+    db.session.flush()
+    other_division = SeasonSportDivision(
+        season_sport_id=other_sport.id, name="Senior", gender_policy="ANY",
+        minimum_roster_size=1, maximum_roster_size=15,
+    )
+    db.session.add(other_division)
+    db.session.flush()
+    other_team = SeasonTeam(season_sport_division_id=other_division.id, name="Old team", barangay="Demo")
+    other_opponent = SeasonTeam(season_sport_division_id=other_division.id, name="Old opponent", barangay="Demo")
+    db.session.add_all([other_team, other_opponent])
+    db.session.flush()
+    other_game = Game(
+        season_sport_division_id=other_division.id, home_team_id=other_team.id, away_team_id=other_opponent.id,
+        venue="Court", venue_key="court", starts_at=datetime(2025, 1, 1, 10),
+        ends_at=datetime(2025, 1, 1, 11), result_status="FINALIZED",
+    )
+    db.session.add_all([other_game, Roster(season_team_id=other_team.id, player_id=player.id, jersey_number="1")])
+    db.session.flush()
+    db.session.add(GameParticipant(game_id=other_game.id, team_id=other_team.id, player_id=player.id, status="PLAYED"))
     db.session.commit()
 
     url = f"/api/v1/players/{player.id}/season-stats?season_id={season.id}"
     all_sports = client.get(url)
     assert all_sports.status_code == 200
-    assert all_sports.get_json()["data"]["games_played"] == 2
-    assert all_sports.get_json()["data"]["stats"] == {"Points": 20.0, "Kills": 7.0}
+    all_data = all_sports.get_json()["data"]
+    assert all_data["games_played"] == 3
+    assert all_data["stats"] == {"Points": 20.0, "Kills": 7.0}
+    assert all_data["teams"] == [
+        {"team_id": team.id, "team_name": team.name, "season_sport_id": sport.id}
+        for team, sport in zip(player_teams, sports)
+    ]
+    assert all_data["team_id"] == player_teams[0].id
+    assert all_data["team_name"] == "Warriors"
 
     for sport, team_name, stat_name, value in zip(
         sports, ("Warriors", "Spikers"), ("Points", "Kills"), (20, 7)
@@ -142,14 +201,19 @@ def test_player_season_stats_filter_by_season_sport(client):
         assert response.status_code == 200
         data = response.get_json()["data"]
         assert data["team_name"] == team_name
-        assert data["games_played"] == 1
+        assert data["teams"] == [{
+            "team_id": data["team_id"], "team_name": team_name, "season_sport_id": sport.id
+        }]
+        expected_games = 1 if sport.id == sports[0].id else 2
+        assert data["games_played"] == expected_games
         assert data["stats"] == {stat_name: float(value)}
-        assert data["season_averages"] == {stat_name: float(value)}
+        assert data["season_averages"] == {stat_name: value / expected_games}
 
     empty = client.get(f"{url}&sport_id=99999")
     assert empty.status_code == 200
     assert empty.get_json()["data"]["games_played"] == 0
     assert empty.get_json()["data"]["stats"] == {}
+    assert empty.get_json()["data"]["teams"] == []
 
 
 def test_player_crud_uses_soft_archive_and_restore(client):
@@ -280,7 +344,7 @@ def test_roster_crud_unlinks_player_without_deleting_profile(client):
     added_data = added.get_json()["data"]
     roster_id = added_data["id"]
     assert added_data == db.session.get(Roster, roster_id).to_dict()
-    assert client.get(roster_url).get_json()["data"] == [{**added_data, "player": player}]
+    assert client.get(roster_url).get_json()["data"] == [{**added_data, "player": player, "voter_status": None}]
 
     updated = client.put(
         f"{roster_url}/{roster_id}",
@@ -417,12 +481,16 @@ def test_voter_rule_reuses_verification_across_sports_and_rechecks_after_change(
     assert client.put(f"/api/v1/players/{pid}/voter-ids", json={"year": season.year, "voter_number": "ID-B"}).status_code == 200
     status_url = f"/api/v1/season-teams/{team.id}/players/{pid}/voter-status"
     assert client.get(status_url).get_json()["data"]["verified"] is False
+    assert client.get(url).get_json()["data"][0]["voter_status"] == client.get(status_url).get_json()["data"]
     response = client.patch(f"/api/v1/seasons/{season_id}/status", json={"season_status": "ONGOING"})
     assert response.status_code == 409
     assert "voter verification" in response.get_json()["message"]
     assert client.post(f"/api/v1/season-teams/{team.id}/players/{pid}/verify-voter").status_code == 200
     assert client.get(status_url).get_json()["data"]["verified"] is True
     assert SeasonPlayerEligibility.query.filter_by(season_id=season_id, player_id=pid).one().voter_number == "ID-B"
+    assert client.get(url).get_json()["data"][0]["voter_status"]["verified"] is True
+    client.post("/api/v1/auth/logout")
+    assert client.get(url).get_json()["data"][0]["voter_status"] is None
 
 
 def test_non_strict_season_allows_adult_without_voter_id(client):
@@ -729,6 +797,9 @@ def test_available_players_follow_sport_season_and_team_archive_rules(client):
     response = client.get(url)
     assert response.status_code == 200
     assert {player["id"] for player in response.get_json()["data"]} == {player.id for player in players[2:6]}
+    current_season = db.session.get(Season, season_id)
+    current_season.season_status = "COMPLETED"
+    db.session.commit()
     second_season = db.session.get(Season, other_season.id)
     second_season.season_status = "REGISTRATION"
     db.session.commit()
@@ -737,6 +808,10 @@ def test_available_players_follow_sport_season_and_team_archive_rules(client):
         json={"player_id": players[0].id, "jersey_number": "2"},
     )
     assert reused.status_code == 201
+    second_season.season_status = "COMPLETED"
+    db.session.commit()
+    current_season.season_status = "REGISTRATION"
+    db.session.commit()
     rejected = client.post(
         f"/api/v1/season-teams/{team_id}/roster",
         json={"player_id": players[1].id, "jersey_number": "2"},

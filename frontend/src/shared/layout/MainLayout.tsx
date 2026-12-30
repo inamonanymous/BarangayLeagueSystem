@@ -1,28 +1,13 @@
 import { useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { Outlet, NavLink, useNavigate } from 'react-router-dom'
+import { Outlet, NavLink } from 'react-router-dom'
 import { CalendarDays, LayoutGrid, LogIn, LogOut, Menu, UserPlus, Users, X } from 'lucide-react'
-import { currentUserQueryKey, logoutUser } from '../api/auth'
 import { useCurrentUser } from '../../features/auth/useCurrentUser'
+import { useLogout } from '../../features/auth/useLogout'
 
 function MainLayout() {
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const { data: user } = useCurrentUser()
   const [menuOpen, setMenuOpen] = useState(false)
-  const [logoutError, setLogoutError] = useState('')
-
-  async function handleLogout() {
-    setLogoutError('')
-    try {
-      await logoutUser()
-      queryClient.removeQueries({ queryKey: currentUserQueryKey })
-      setMenuOpen(false)
-      navigate('/login')
-    } catch {
-      setLogoutError('Could not log out. Please try again.')
-    }
-  }
+  const { logoutError, handleLogout } = useLogout(() => setMenuOpen(false))
 
   const closeMenu = () => setMenuOpen(false)
   return (

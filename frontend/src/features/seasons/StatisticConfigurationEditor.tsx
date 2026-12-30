@@ -1,11 +1,4 @@
-import { useState } from 'react'
-import { AxiosError } from 'axios'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  getStatisticConfiguration, saveStatisticConfiguration,
-  type StatisticConfigurationInput,
-} from '../../shared/api/seasons'
-import { seasonDataStaleTime } from './queryOptions'
+import { useStatisticConfiguration } from './useStatisticConfiguration'
 
 interface Props {
   sportId: number
@@ -14,30 +7,9 @@ interface Props {
 }
 
 function StatisticConfigurationEditor({ sportId, isAdmin, isActive }: Props) {
-  const client = useQueryClient()
-  const key = ['sport-statistics-configuration', sportId] as const
-  const query = useQuery({ queryKey: key, queryFn: () => getStatisticConfiguration(sportId), enabled: isActive, staleTime: seasonDataStaleTime })
-  const [draft, setDraft] = useState<StatisticConfigurationInput | null>(null)
-  const save = useMutation({
-    mutationFn: (input: StatisticConfigurationInput) => saveStatisticConfiguration(sportId, input),
-    onSuccess: async () => {
-      setDraft(null)
-      await Promise.all([
-        client.invalidateQueries({ queryKey: key }),
-        client.invalidateQueries({ queryKey: ['game-statistics'] }),
-      ])
-    },
-  })
-  const message = save.error instanceof AxiosError
-    ? (save.error.response?.data as { message?: string } | undefined)?.message ?? 'Could not save statistics configuration.'
-    : 'Could not save statistics configuration.'
-
-  function updateStatistic(index: number, changes: Partial<StatisticConfigurationInput['types'][number]>) {
-    setDraft((current) => current && {
-      ...current,
-      types: current.types.map((item, i) => i === index ? { ...item, ...changes } : item),
-    })
-  }
+  const {
+    query, draft, setDraft, save, message, updateStatistic,
+  } = useStatisticConfiguration(sportId, isActive)
 
   if (!isActive) return null
   if (query.isPending) return <p>Loading sport statistics...</p>

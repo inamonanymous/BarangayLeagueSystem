@@ -17,12 +17,12 @@ endif
 if (Relevant mutation or Refresh data?) then (yes)
   :Invalidate affected queries and reload active data;
 else (no)
-  :Reuse data until it becomes stale;
-  :Later selection, page return, or refocus may refetch;
+  :Keep team and roster data;
+  :Other season data becomes stale after one minute;
 endif
 stop
 legend bottom
-  Freshness is one minute, not a polling timer.
+  Teams, rosters and available players do not expire.
   Hidden panels stay mounted to preserve drafts,
   but their queries are disabled.
 endlegend

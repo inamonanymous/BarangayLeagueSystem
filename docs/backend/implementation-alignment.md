@@ -10,14 +10,14 @@ This file separates the documented Version 1 target from what is currently imple
 | --- | --- |
 | Authentication | Session login, logout, current-user lookup, password hashing, and active-account checks. |
 | User creation | Administrator-only create-user API with supported roles, password hashing, duplicate handling, and tests. User listing, editing, activation, and password reset are not implemented. |
-| Season lifecycle | Public history, Administrator create, controlled status transitions, date validation, sequential one-active-season checks, and a roster-readiness gate before moving to Ongoing. |
+| Season lifecycle | Public history, Administrator create, controlled status transitions, date validation, database-enforced one-active-season rule, and a roster-readiness gate before moving to Ongoing. |
 | Season configuration | Administrators create, edit and remove season-owned sports and their divisions during Planning or Registration. Removal is blocked when teams exist. |
 | Season Teams | Public list; Administrator-only registration, update, and soft archive/restore. Archive/restore require Registration status, and restore also requires an open registration window and no conflicting active-team roster assignments. Duplicate names are blocked per division, including archived teams. |
 | Players and Rosters | Administrator Player profile create/read/update/archive/restore; roster list/add/jersey update/remove. Seasons may require adult voter verification, using year-specific player IDs and one verification per season. Player profiles remain when roster links are removed. |
 | Game scheduling | Administrators create games for active teams in an Ongoing season and reschedule them before their start; public division listings show local start/end times and free-text venues. A serialized write prevents overlapping team or venue bookings. |
 | Results and standings | Administrators and Encoders enter scores or player statistics from the scheduled start during Ongoing; configured scoring statistics determine scores. Administrators finalize after the scheduled end or reopen with a reason. Finalized games determine division win/loss standings. |
 | Game statistics | Administrators configure required/optional statistics per season sport; Administrators and Encoders record Played/DNP and player statistics. Finalization checks completeness and optional score reconciliation. |
-| Frontend | Login, dashboard, Add User, Players, and a season workspace with separate setup, teams, schedule, results and standings sections, plus game details. Selected data uses a one-minute freshness period and can be manually refreshed. |
+| Frontend | Login, dashboard, Add User, Players, and a season workspace with separate setup, teams, schedule, results and standings sections, plus game details. Team and roster data stays cached until changed or manually refreshed; other selected data uses a one-minute freshness period. |
 | Database migrations | Roles/legacy user-role conversion, Seasons, seasonal configuration, SeasonTeam, Player, Roster, eligibility, archive fields, games, and schedule lock. |
 
 ## Implemented Tables
@@ -129,8 +129,8 @@ neither test replaces validation with a restored target backup.
 
 | Priority | Misalignment | Status / next action |
 | --- | --- | --- |
-| High | The initial roles migration alters `users` but does not create it. A fresh database cannot be initialized solely from this migration chain. | Resolve before claiming clean-install support: add a baseline migration or document and script the required legacy users-table prerequisite. Do not rewrite an applied migration. |
-| High | The one-active-season rule is checked in application code, but concurrent activation requests can both pass the query before either commits. | Add database/transaction-level serialization or a database constraint appropriate to the production database, plus a concurrency test, before production. |
+| Resolved | The initial roles migration requires a legacy `users` table. | `init-empty-db` creates that prerequisite only in an empty MySQL database and runs migrations; `create-first-admin` prompts for credentials and refuses a second Administrator. The workflow was tested on disposable MySQL. See the README for partial-failure precautions. |
+| Resolved | Concurrent activations could bypass the application-level active-season check. | A generated unique key enforces at most one Registration or Ongoing season. A simultaneous activation test passed on disposable MySQL; the migration refuses existing conflicting rows. |
 | Medium | Database design says entities use archival/soft deletion, but unused seasonal Sports/Divisions are physically deleted. | Decide whether to implement archive fields/statuses or narrow the soft-delete rule. Deletion is blocked when teams exist. |
 | Medium | API docs describe idempotency and an `ApiRequest` table, but the current idempotency decorator is a pass-through and there is no model/migration. | Treat idempotency as planned; implement storage and replay semantics before marking it complete. |
 | Medium | Business rules and API specification describe Rounds, but the canonical database design has no Round table or `round_id` on Game. | Rounds are deferred for the initial scheduling feature. Decide whether to add them to V1 before implementing later competition workflows. |
@@ -172,5 +172,5 @@ All generated players are fictional and identifiable by `Demo` in their names an
 1. Validate a complete test season and decide the outstanding player-eligibility policies.
 2. Extend manual scheduling with agreed cancellation rules; decide whether managed venues and Rounds are needed.
 3. Manually verify results, player statistics and standings; then design playoffs and aggregate statistics.
-4. Before production or publishing, resolve the fresh-install and Administrator bootstrap gaps, concurrent active-season enforcement, soft-delete policy, and tracked runtime/session artifacts.
+4. Before production or publishing, resolve the roster/transition concurrency gap, soft-delete policy, and tracked runtime/session artifacts.
 5. Continue the feature-by-feature cleanup checklist, and keep the code matrix and cleanup tracker in sync.

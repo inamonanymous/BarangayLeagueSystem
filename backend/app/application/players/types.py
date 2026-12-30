@@ -27,3 +27,24 @@ class PlayerData(TypedDict):
     is_archived: bool
     created_at: str | None
     updated_at: str | None
+
+
+class PlayerSeasonTeam(TypedDict):
+    team_id: int
+    team_name: str
+    season_sport_id: int
+
+
+class PlayerSeasonStats(TypedDict):
+    player_id: int
+    player_name: str
+    season_id: int
+    season_name: str
+    season_year: int
+    team_id: int | None
+    team_name: str | None
+    teams: list[PlayerSeasonTeam]
+    sport_id: int | None
+    games_played: int
+    stats: dict[str, float]
+    season_averages: dict[str, float]

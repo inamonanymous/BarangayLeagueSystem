@@ -16,7 +16,7 @@ A work-in-progress league management application for organizing seasons, sports,
 - A desktop sidebar and collapsible mobile navigation, with selective loading and a manual refresh for cached season data.
 - Development-only sample teams and players, with a read-only verification command.
 
-Game cancellation, managed venues, season/career statistics, and playoffs are **not implemented yet**. Statistics require the latest database migration; back up and restore-test your database before upgrading. See the [project roadmap](docs/checklist.md), [backend checklist](docs/backend/checklist.md), and [implementation alignment tracker](docs/backend/implementation-alignment.md) for details and known gaps. The V1 design documents describe targets, not necessarily implemented behavior.
+Game cancellation, managed venues, career statistics, and playoffs are **not implemented yet**. Statistics require the latest database migration; back up and restore-test your database before upgrading. See the [project roadmap](docs/checklist.md), [backend checklist](docs/backend/checklist.md), and [implementation alignment tracker](docs/backend/implementation-alignment.md) for details and known gaps. The V1 design documents describe targets, not necessarily implemented behavior.
 
 For feature-by-feature diagrams and code entry points, see the [current system flowcharts](docs/diagrams/system-feature-flowcharts.md), including [PlantUML previews](docs/diagrams/system-feature-flowcharts.md#plantuml-flowcharts-for-vs-code).
 
@@ -24,9 +24,9 @@ For feature-by-feature diagrams and code entry points, see the [current system f
 
 - Python 3.10 (used in the existing development environment).
 - Node.js compatible with the locked frontend dependencies: Node 20.19.x or 22.12+.
-- A MySQL database and an existing Administrator account for administrative actions.
+- A MySQL database and an Administrator account for administrative actions.
 
-**Fresh database limitation:** the first migration expects a pre-existing legacy `users` table. There is currently no supported clean-database migration or first-administrator bootstrap workflow. Use an existing development database, or resolve those prerequisites before attempting a fresh setup. Do not run `repair_db.py` as a setup shortcut: it is a legacy repair script, not a supported bootstrap procedure.
+Do not run `repair_db.py` as a setup shortcut: it is a legacy repair script, not a supported bootstrap procedure.
 
 ## Local development on Windows
 
@@ -52,6 +52,15 @@ $env:SECRET_KEY = "<local-development-secret>"
 
 Replace the placeholders with local values; do not commit credentials. Alternatively, the backend loads environment variables from `.env`. Without `DATABASE_URL`, it defaults to a local MySQL database named `barangayleague`. The backend serves the API at `http://127.0.0.1:5000/api/v1`; its health endpoint is `/api/v1/health/`.
 
+For a **new, empty** MySQL database, set `DATABASE_URL` to that database and verify the target before running these commands from `backend`:
+
+```powershell
+..\.venv\Scripts\python.exe -m flask --app wsgi init-empty-db
+..\.venv\Scripts\python.exe -m flask --app wsgi create-first-admin
+```
+
+The database must already exist and the account needs schema migration privileges. The first command refuses databases containing tables or views, creates the legacy prerequisite, and runs migrations. If initialization fails, MySQL may retain partial schema changes; inspect the error and recreate the empty database before retrying. The second command prompts for a username and hidden password and refuses to run when any Administrator account exists, including an inactive one. It can be rerun separately if initialization succeeded but account creation did not.
+
 In another terminal:
 
 ```powershell
@@ -59,11 +68,11 @@ Set-Location frontend
 npm run dev
 ```
 
-Open `http://localhost:5173`. Vite proxies `/api` requests to the backend on port 5000. Use an existing Administrator account to manage seasons, teams, players, and rosters; the application does not currently provision the first account.
+Open `http://localhost:5173`. Vite proxies `/api` requests to the backend on port 5000. Use an Administrator account to manage seasons, teams, players, and rosters.
 
 To view the app on another device connected to the same trusted Wi-Fi network, run `npm start` from `frontend` instead of `npm run dev`. Vite will listen on the network interface. On the computer running the app, use `ipconfig` to find the Wi-Fi adapter's IPv4 address; on the other device, open `http://<computer-ip>:5173` (for example, `http://192.168.1.20:5173`). Allow the connection on **Private networks** if Windows Firewall prompts you. Keep the backend running on the computer: Vite proxies the other device's `/api` requests to `127.0.0.1:5000`, so the backend does not need to be exposed separately. Do not port-forward or expose the development server to the public internet.
 
-For an existing database with the required legacy schema, back up the database and review its migration state before running `..\.venv\Scripts\python.exe -m flask --app wsgi db upgrade` from `backend`. The migration chain is not a complete fresh-install solution. The voter-rule migration defaults existing seasons to non-strict and does not import historical eligibility numbers; an administrator must enter year-specific IDs manually.
+For an existing database, back up and restore-test the database and review its migration state before running `..\.venv\Scripts\python.exe -m flask --app wsgi db upgrade` from `backend`. The active-season migration refuses to proceed if multiple seasons are already in Registration or Ongoing; resolve those conflicts first. MySQL DDL may commit partially, so restore the verified backup after a migration failure rather than retrying blindly. The voter-rule migration defaults existing seasons to non-strict and does not import historical eligibility numbers; an administrator must enter year-specific IDs manually.
 
 Administrators can enable the adult voter requirement when creating a season or
 while it is in Planning. Player profiles can be created without an ID. For a
@@ -72,6 +81,10 @@ Players page and verify it once per season when adding them to a roster.
 Verification is reused across sports. Changing the ID requires re-verification;
 unverified adults prevent a strict season from moving to Ongoing. Verification
 is a manual administrator check, not an external voter-registry lookup.
+
+Player season statistics count only finalized games marked Played. The API can
+filter by season sport and includes all rostered teams in `teams`; the legacy
+`team_id` and `team_name` fields contain the first team by ID or null.
 
 ## Session cleanup
 

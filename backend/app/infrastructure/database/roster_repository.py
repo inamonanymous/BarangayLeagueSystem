@@ -86,9 +86,35 @@ class RosterRepository(BaseRepository):
             .all()
         )
         return [
-            RosterEntryData(**self._roster_data(roster), player=self._player_data(player))
+            RosterEntryData(**self._roster_data(roster), player=self._player_data(player), voter_status=None)
             for roster, player in rows
         ]
+
+    def voter_statuses(
+        self, player_ids: list[int], season_id: int, year: int,
+    ) -> dict[int, tuple[str | None, bool]]:
+        """Bulk form of voter_status, keyed by player ID."""
+        numbers = {
+            record.player_id: record.voter_number
+            for record in PlayerVoterId.query.filter(
+                PlayerVoterId.player_id.in_(player_ids), PlayerVoterId.year == year,
+            )
+        }
+        verified_numbers = {
+            eligibility.player_id: eligibility.voter_number
+            for eligibility in SeasonPlayerEligibility.query.filter(
+                SeasonPlayerEligibility.season_id == season_id,
+                SeasonPlayerEligibility.player_id.in_(player_ids),
+                SeasonPlayerEligibility.is_voter_verified.is_(True),
+            )
+        }
+        return {
+            player_id: (
+                numbers.get(player_id),
+                bool(numbers.get(player_id) and verified_numbers.get(player_id) == numbers[player_id]),
+            )
+            for player_id in player_ids
+        }
 
     def player_already_on_team(self, team_id: int, player_id: int) -> bool:
         return Roster.query.filter_by(season_team_id=team_id, player_id=player_id).first() is not None

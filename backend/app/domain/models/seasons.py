@@ -12,6 +12,12 @@ class Season(db.Model):
     start_date = db.Column(db.Date, nullable=True)
     end_date = db.Column(db.Date, nullable=True)
     season_status = db.Column(db.Enum("PLANNING", "REGISTRATION", "ONGOING", "COMPLETED", "ARCHIVED", name="season_status"), nullable=False, default="PLANNING")
+    active_season_key = db.Column(
+        db.Integer,
+        db.Computed("CASE WHEN season_status IN ('REGISTRATION', 'ONGOING') THEN 1 ELSE NULL END", persisted=False),
+        unique=True,
+        index=True,
+    )
     created_at = db.Column(db.DateTime, nullable=False, default=db.func.current_timestamp())
     updated_at = db.Column(db.DateTime, nullable=False, default=db.func.current_timestamp(), onupdate=db.func.current_timestamp())
 

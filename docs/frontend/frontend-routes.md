@@ -40,12 +40,12 @@ Required statistic columns are marked with an asterisk. Setup and team tabs supp
 arrow, Home, and End keys.
 
 The workspace loads data for the current section and selected division, and
-rosters and available players only for the selected team. Data is cached in
-memory for one minute and refreshed after related changes in this app; older
-data is rechecked on navigation or browser refocus. Changes made elsewhere are
-not pushed live, so use **Refresh data** to check immediately. Navigating away
-from a section or game discards unsaved drafts. A browser reload starts with a
-new in-memory cache.
+rosters and available players only for the selected team. Teams, rosters and
+available players in **Teams & rosters** stay cached in memory until a related
+change in this app. Other season data is cached for one minute, then rechecked on
+navigation or browser refocus. Changes made elsewhere are not pushed live, so use
+**Refresh data** to load them. Navigating away from a section or game discards
+unsaved drafts. A browser reload, login or logout starts with a new cache.
 
 Administrators can enable adult voter verification when creating a season or
 change it during Planning. Existing seasons default to non-strict after the

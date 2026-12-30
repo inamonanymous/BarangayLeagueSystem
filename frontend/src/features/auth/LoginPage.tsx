@@ -1,30 +1,7 @@
-import { useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
-import { currentUserQueryKey, loginUser } from '../../shared/api/auth'
+import { useLogin } from './useLogin'
 
 function LoginPage() {
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
-  const [username, setUsername] = useState('admin')
-  const [password, setPassword] = useState('admin123')
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
-
-  async function handleSubmit(event: React.FormEvent) {
-    event.preventDefault()
-    setError('')
-    setMessage('')
-
-    try {
-      const result = await loginUser(username, password)
-      queryClient.setQueryData(currentUserQueryKey, result.data)
-      setMessage(result.message)
-      navigate('/')
-    } catch (err: unknown) {
-      setError('Login failed. Please check your credentials.')
-    }
-  }
+  const { username, setUsername, password, setPassword, message, error, handleSubmit } = useLogin()
 
   return (
     <div style={{ maxWidth: '480px', margin: '0 auto', background: 'white', padding: '2rem', borderRadius: '12px', boxShadow: '0 10px 25px rgba(15, 23, 42, 0.08)' }}>

@@ -6,6 +6,14 @@ from app.application.auth.services import AuthService
 from app.application.common.responses.api_response import error_response
 
 
+def is_administrator() -> bool:
+    """For public endpoints that return extra data to administrators."""
+    user_id = session.get("user_id")
+    service = AuthService()
+    user = service.get_current_user(user_id) if user_id else None
+    return user is not None and service.has_role(user, "Administrator")
+
+
 def admin_required(func):
     @wraps(func)
     def wrapper(*args, **kwargs):

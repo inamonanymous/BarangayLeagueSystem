@@ -360,9 +360,9 @@ Centralized logging may be introduced in future versions.
 
 # Caching
 
-The frontend currently uses TanStack Query's in-memory cache. Season-page data
-is fresh for one minute and can be manually refreshed. A separate server-side
-cache has not been introduced.
+The frontend currently uses TanStack Query's in-memory cache. Team and roster
+data is kept until a related change or manual refresh; other season-page data is
+fresh for one minute. A separate server-side cache has not been introduced.
 
 Potential future technologies:
 

@@ -62,14 +62,14 @@ This roadmap describes the current implementation and proposed next milestones. 
 - [ ] Frontend coding standards and sequence diagrams.
 - [ ] Logging, persistent API idempotency, and broader reusable frontend components.
 - [ ] Reconcile the planned API and design documents with implemented behavior as features change.
-- [x] **Frontend cleanup roadmap** - Separation of concerns, component architecture, styling organization (NEW 2026-12-01, see FRONTEND_CLEANUP_RECOMMENDATIONS.md)
+- [~] **Frontend cleanup roadmap** - Separation of concerns, component architecture, styling organization (tracked in [frontend-cleanup-tracker.xlsx](frontend/frontend-cleanup-tracker.xlsx)).
 
 ## Testing and release readiness
 
 - [~] Unit and API integration tests cover implemented features; broader end-to-end testing remains.
 - [ ] Functional and regression testing of complete league workflows.
-- [ ] Resolve the fresh-database migration and first-administrator bootstrap gaps.
-- [ ] Enforce the one-active-season rule safely under concurrent requests.
+- [x] Initialize a fresh MySQL database and bootstrap the first Administrator.
+- [x] Enforce the one-active-season rule safely under concurrent requests.
 - [ ] Review soft-delete, eligibility, and production configuration decisions.
 - [ ] Remove tracked runtime/session files and generated dependencies; add appropriate ignore rules before publishing.
 - [ ] Production database, deployment, operational documentation, and V1 release.
@@ -84,7 +84,7 @@ This roadmap describes the current implementation and proposed next milestones. 
 - Comprehensive frontend architecture recommendations created
 
 **What to work on next:**
-1. Frontend code reorganization (see FRONTEND_CLEANUP_RECOMMENDATIONS.md)
+1. Frontend code reorganization (follow [frontend-cleanup-tracker.xlsx](frontend/frontend-cleanup-tracker.xlsx)).
    - Extract query/mutation hooks
    - Separate sub-components
    - Organize styling into CSS modules

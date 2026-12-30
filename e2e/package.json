@@ -1,0 +1,14 @@
+{
+  "name": "barangay-league-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "report:xlsx": "node export-results.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1",
+    "exceljs": "4.4.0",
+    "fast-xml-parser": "4.5.3"
+  }
+}

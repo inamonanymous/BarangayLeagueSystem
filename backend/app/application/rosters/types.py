@@ -63,3 +63,4 @@ class RosterData(TypedDict):
 
 class RosterEntryData(RosterData):
     player: PlayerData
+    voter_status: VoterStatus | None

@@ -1,7 +1,7 @@
 from flask import Blueprint, request, session
 from marshmallow import ValidationError
 
-from app.application.common.decorators.authorization import admin_required
+from app.application.common.decorators.authorization import admin_required, is_administrator
 from app.application.common.responses.api_response import error_response, success_response
 from app.application.teams.services import SeasonTeamConflictError, SeasonTeamService
 from app.application.rosters.services import RosterConflictError, RosterService
@@ -111,7 +111,7 @@ def set_team_archive_state(team_id: int):
 @teams_bp.get("/season-teams/<int:team_id>/roster")
 def list_roster(team_id: int):
     try:
-        entries = RosterService().list_for_team(team_id)
+        entries = RosterService().list_for_team(team_id, include_voter_status=is_administrator())
     except LookupError as exc:
         return error_response(str(exc), status_code=404)
     return success_response("Roster retrieved.", entries)

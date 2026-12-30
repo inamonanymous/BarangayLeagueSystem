@@ -761,12 +761,14 @@ def test_game_migration_adds_and_removes_tables():
 
 
 def test_venue_conflicts_across_seasons(context):
-    client, _, assignments, teams = context
+    client, original_season, assignments, teams = context
     login(client)
     original = client.post(
         f"/api/v1/season-sport-divisions/{assignments[0].id}/games", json=payload(teams),
     )
     assert original.status_code == 201
+    original_season.season_status = "COMPLETED"
+    db.session.commit()
     season = Season(name="Other season", year=2027, season_status="ONGOING")
     db.session.add(season)
     db.session.flush()

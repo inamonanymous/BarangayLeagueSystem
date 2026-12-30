@@ -4,6 +4,7 @@ from app.config import get_config
 from app.extensions import init_extensions
 from app.api.v1 import register_blueprints
 from app.session_cleanup import cleanup_expired_sessions
+from app.bootstrap import create_first_admin, init_empty_db
 from app.domain.models.roles import Role
 from app.domain.models.games import Game, GameResultReopening, ScheduleLock
 from app.domain.models.seasons import Season
@@ -27,5 +28,7 @@ def create_app(config_name: str = "development") -> Flask:
     init_extensions(app)
     register_blueprints(app)
     app.cli.add_command(cleanup_expired_sessions)
+    app.cli.add_command(init_empty_db)
+    app.cli.add_command(create_first_admin)
 
     return app

@@ -1,6 +1,11 @@
 from datetime import date
+import importlib.util
+from pathlib import Path
 
 import pytest
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.exc import IntegrityError
 
 from app import create_app
@@ -73,6 +78,41 @@ def test_only_one_active_season_can_be_created(season_service):
 
     with pytest.raises(ValueError, match="Another season is already active"):
         season_service.transition_season(second_season["id"], "REGISTRATION")
+
+
+def test_database_rejects_multiple_active_seasons(season_service):
+    first = create_season(season_service, name="First League")
+    second = create_season(season_service, name="Second League")
+    db.session.get(Season, first["id"]).season_status = "REGISTRATION"
+    db.session.commit()
+    db.session.get(Season, second["id"]).season_status = "ONGOING"
+
+    with pytest.raises(IntegrityError):
+        db.session.commit()
+    db.session.rollback()
+    assert db.session.get(Season, second["id"]).season_status == "PLANNING"
+
+
+def test_active_season_migration_rejects_conflicts_before_schema_changes():
+    path = Path(__file__).parents[1] / "migrations" / "versions" / "e91a4b67c203_enforce_one_active_season.py"
+    spec = importlib.util.spec_from_file_location("active_season_migration", path)
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+    engine = create_engine("sqlite://")
+    with engine.begin() as connection:
+        connection.execute(text("CREATE TABLE seasons (id INTEGER PRIMARY KEY, season_status VARCHAR(20))"))
+        connection.execute(text("INSERT INTO seasons VALUES (1, 'REGISTRATION'), (2, 'ONGOING')"))
+        with Operations.context(MigrationContext.configure(connection)):
+            with pytest.raises(RuntimeError, match="multiple active seasons"):
+                migration.upgrade()
+            assert "active_season_key" not in {column["name"] for column in inspect(connection).get_columns("seasons")}
+            connection.execute(text("UPDATE seasons SET season_status = 'COMPLETED' WHERE id = 2"))
+            migration.upgrade()
+            with pytest.raises(IntegrityError):
+                connection.execute(text("UPDATE seasons SET season_status = 'ONGOING' WHERE id = 2"))
+            migration.downgrade()
+        assert "active_season_key" not in {column["name"] for column in inspect(connection).get_columns("seasons")}
+    engine.dispose()
 
 
 def test_completed_season_does_not_block_a_new_active_season(season_service):

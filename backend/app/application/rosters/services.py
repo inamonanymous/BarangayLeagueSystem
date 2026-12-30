@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.application.common.utils.base_classes import BaseService
 from app.application.rosters.policies import RosterConflictError as RosterConflictError, RosterPolicy
-from app.application.rosters.types import PlayerData, RosterData, RosterEntryData, VoterStatus
+from app.application.rosters.types import PlayerData, RosterData, RosterEntryData, TeamSnapshot, VoterStatus
 from app.application.teams.policies import TeamPolicy
 from app.infrastructure.database.roster_repository import RosterRepository
 from app.infrastructure.database.unit_of_work import SqlAlchemyUnitOfWork
@@ -23,10 +23,34 @@ class RosterService(BaseService):
         self.team_policy = team_policy or TeamPolicy()
         self.unit_of_work = unit_of_work or SqlAlchemyUnitOfWork()
 
-    def list_for_team(self, team_id: int) -> list[RosterEntryData]:
+    def list_for_team(self, team_id: int, *, include_voter_status: bool = False) -> list[RosterEntryData]:
         team = self.repository.get_team(team_id)
         self.policy.validate_team_exists(team)
-        return self.repository.list_for_team(team_id)
+        entries = self.repository.list_for_team(team_id)
+        if include_voter_status:
+            self._attach_voter_statuses(team, entries)
+        return entries
+
+    def _attach_voter_statuses(self, team: TeamSnapshot, entries: list[RosterEntryData]) -> None:
+        season, _, _ = self.repository.get_season_details(team)
+        if team.is_archived or season is None or not season.voter_required:
+            return
+        adults = [
+            entry for entry in entries
+            if not entry["player"]["is_archived"]
+            and self.policy.is_adult(date.fromisoformat(entry["player"]["birthdate"]), date.today())
+        ]
+        statuses = self.repository.voter_statuses(
+            [entry["player_id"] for entry in adults], season.id, season.year,
+        )
+        for entry in adults:
+            number, verified = statuses[entry["player_id"]]
+            entry["voter_status"] = {
+                "required": True,
+                "has_voter_id": number is not None,
+                "verified": verified,
+                "year": season.year,
+            }
 
     def list_available_players(self, team_id: int) -> list[PlayerData]:
         team = self.policy.validate_team_availability(self.repository.get_team(team_id))

@@ -3,11 +3,17 @@ from datetime import date, datetime
 from sqlalchemy import func
 
 from app.application.common.utils.base_classes import BaseRepository
-from app.application.players.types import PlayerData, PlayerValues, VoterIdData
+from app.application.players.types import PlayerData, PlayerSeasonStats, PlayerSeasonTeam, PlayerValues, VoterIdData
+from app.domain.models.games import Game
 from app.domain.models.players import Player
 from app.domain.models.player_voter_ids import PlayerVoterId
+from app.domain.models.rosters import Roster
 from app.domain.models.season_player_eligibilities import SeasonPlayerEligibility
+from app.domain.models.season_sport_divisions import SeasonSportDivision
+from app.domain.models.season_sports import SeasonSport
 from app.domain.models.seasons import Season
+from app.domain.models.season_teams import SeasonTeam
+from app.domain.models.statistics import GameParticipant, PlayerGameStatistic, StatisticType
 from app.extensions import db
 
 
@@ -100,167 +106,67 @@ class PlayerRepository(BaseRepository):
     def _player_data(player: Player) -> PlayerData:
         return PlayerData(**player.to_dict())
 
-    def get_player_season_stats(self, player_id: int, season_id: int, sport_id: int | None = None) -> dict:
-        """Get aggregated player statistics for a specific season, optionally filtered by sport."""
-        from app.domain.models.statistics import GameParticipant, PlayerGameStatistic, StatisticType
-        from app.domain.models.season_sports import SeasonSport
-        from app.domain.models.season_sport_divisions import SeasonSportDivision
-        from app.domain.models.season_teams import SeasonTeam
-        from app.domain.models.rosters import Roster
-        from app.domain.models.games import Game
-        from app.domain.models.seasons import Season
-        from decimal import Decimal
-        
-        # Verify player exists
+    def get_player_season_stats(
+        self, player_id: int, season_id: int, sport_id: int | None = None,
+    ) -> PlayerSeasonStats:
+        """Aggregate finalized games in which the player participated."""
         player = db.session.get(Player, player_id)
         if player is None:
             raise LookupError("Player not found.")
-        
-        # Verify season exists
         season = db.session.get(Season, season_id)
         if season is None:
             raise LookupError("Season not found.")
-        
-        # Get season-sports for this season, optionally filtered by sport_id
-        season_sports_query = db.session.query(SeasonSport.id).filter_by(season_id=season_id)
-        if sport_id is not None:
-            season_sports_query = season_sports_query.filter(SeasonSport.id == sport_id)
-        season_sports = season_sports_query.all()
-        
-        if not season_sports:
-            return {
-                "player_id": player.id,
-                "player_name": f"{player.first_name} {player.middle_name or ''} {player.last_name}".strip(),
-                "season_id": season.id,
-                "season_name": season.name,
-                "season_year": season.year,
-                "team_id": None,
-                "team_name": None,
-                "sport_id": sport_id,
-                "games_played": 0,
-                "stats": {},
-                "season_averages": {},
-            }
-        
-        season_sport_ids = [row.id for row in season_sports]
-        
-        # Find teams for this player in these season-sports
-        # Path: Roster → SeasonTeam → SeasonSportDivision → SeasonSport
-        player_teams = (
-            db.session.query(SeasonTeam.id, SeasonTeam.name)
+
+        team_query = (
+            db.session.query(SeasonTeam.id, SeasonTeam.name, SeasonSport.id)
             .join(Roster, Roster.season_team_id == SeasonTeam.id)
             .join(SeasonSportDivision, SeasonSportDivision.id == SeasonTeam.season_sport_division_id)
             .join(SeasonSport, SeasonSport.id == SeasonSportDivision.season_sport_id)
-            .filter(
-                Roster.player_id == player_id,
-                SeasonSport.id.in_(season_sport_ids),
-            )
-            .all()
+            .filter(Roster.player_id == player_id, SeasonSport.season_id == season_id)
         )
-        
-        team_id = None
-        team_name = None
-        if player_teams:
-            team_id, team_name = player_teams[0]
-        
-        # Get all divisions for these season-sports
-        divisions = (
-            db.session.query(SeasonSportDivision.id)
-            .filter(SeasonSportDivision.season_sport_id.in_(season_sport_ids))
-            .all()
-        )
-        
-        division_ids = [row.id for row in divisions]
-        if not division_ids:
-            return {
-                "player_id": player.id,
-                "player_name": f"{player.first_name} {player.middle_name or ''} {player.last_name}".strip(),
-                "season_id": season.id,
-                "season_name": season.name,
-                "season_year": season.year,
-                "team_id": team_id,
-                "team_name": team_name,
-                "sport_id": sport_id,
-                "games_played": 0,
-                "stats": {},
-                "season_averages": {},
-            }
-        
-        # Get all games for these divisions
-        games = (
-            db.session.query(Game.id)
-            .filter(Game.season_sport_division_id.in_(division_ids))
-            .all()
-        )
-        
-        game_ids = [row.id for row in games]
-        
-        # Get all participant records for this player in these games
-        participants = (
-            db.session.query(GameParticipant.id)
+        participant_query = (
+            db.session.query(GameParticipant.id, GameParticipant.game_id)
+            .join(Game, Game.id == GameParticipant.game_id)
+            .join(SeasonSportDivision, SeasonSportDivision.id == Game.season_sport_division_id)
+            .join(SeasonSport, SeasonSport.id == SeasonSportDivision.season_sport_id)
             .filter(
                 GameParticipant.player_id == player_id,
-                GameParticipant.game_id.in_(game_ids),
+                GameParticipant.status == "PLAYED",
+                Game.result_status == "FINALIZED",
+                SeasonSport.season_id == season_id,
             )
-            .all()
         )
-        
-        if not participants:
-            return {
-                "player_id": player.id,
-                "player_name": f"{player.first_name} {player.middle_name or ''} {player.last_name}".strip(),
-                "season_id": season.id,
-                "season_name": season.name,
-                "season_year": season.year,
-                "team_id": team_id,
-                "team_name": team_name,
-                "sport_id": sport_id,
-                "games_played": 0,
-                "stats": {},
-                "season_averages": {},
-            }
-        
-        participant_ids = [row.id for row in participants]
-        games_played = len(set((p[0] for p in db.session.query(GameParticipant.game_id).filter(GameParticipant.id.in_(participant_ids)).all())))
-        
-        # Get all statistics for these participants
-        stats_rows = (
-            db.session.query(
-                StatisticType.name,
-                StatisticType.abbreviation,
-                StatisticType.is_scoring,
-                PlayerGameStatistic.value,
-            )
+        if sport_id is not None:
+            team_query = team_query.filter(SeasonSport.id == sport_id)
+            participant_query = participant_query.filter(SeasonSport.id == sport_id)
+
+        teams: list[PlayerSeasonTeam] = [
+            {"team_id": team_id, "team_name": name, "season_sport_id": season_sport_id}
+            for team_id, name, season_sport_id in team_query.order_by(SeasonTeam.id).all()
+        ]
+        participants = participant_query.subquery()
+        games_played = db.session.query(func.count(func.distinct(participants.c.game_id))).scalar()
+        stat_rows = (
+            db.session.query(StatisticType.name, func.sum(PlayerGameStatistic.value))
             .join(PlayerGameStatistic, PlayerGameStatistic.statistic_type_id == StatisticType.id)
-            .filter(PlayerGameStatistic.participant_id.in_(participant_ids))
+            .join(participants, participants.c.id == PlayerGameStatistic.participant_id)
+            .group_by(StatisticType.name)
+            .order_by(StatisticType.name)
             .all()
         )
-        
-        # Aggregate stats
-        stat_totals = {}
-        for name, abbr, is_scoring, value in stats_rows:
-            if name not in stat_totals:
-                stat_totals[name] = Decimal(0)
-            stat_totals[name] += Decimal(str(value))
-        
-        # Build flat stats dictionaries
-        stats_flat = {}
-        averages_flat = {}
-        for stat_name, total_value in sorted(stat_totals.items()):
-            stats_flat[stat_name] = float(total_value)
-            average_value = total_value / games_played if games_played > 0 else 0
-            averages_flat[stat_name] = float(average_value)
-        
+        totals = {name: float(total) for name, total in stat_rows}
+        averages = {name: float(total / games_played) for name, total in stat_rows} if games_played else {}
         return {
             "player_id": player.id,
             "player_name": f"{player.first_name} {player.middle_name or ''} {player.last_name}".strip(),
             "season_id": season.id,
             "season_name": season.name,
             "season_year": season.year,
-            "team_id": team_id,
-            "team_name": team_name,
+            "team_id": teams[0]["team_id"] if teams else None,
+            "team_name": teams[0]["team_name"] if teams else None,
+            "teams": teams,
             "sport_id": sport_id,
             "games_played": games_played,
-            "stats": stats_flat,
-            "season_averages": averages_flat,
+            "stats": totals,
+            "season_averages": averages,
         }

@@ -1,6 +1,6 @@
 # Project Roadmap
 
-Last reviewed: **2026-12-17**
+Last reviewed: **2026-12-30**. To pick up the work, start with [next steps](next-steps.md).
 
 This roadmap describes the current implementation and proposed next milestones. `[x]` means implemented, `[~]` means partial, and `[ ]` means planned. Design documents may describe features that are not implemented; see the [alignment tracker](backend/implementation-alignment.md) for known differences.
 
@@ -78,25 +78,10 @@ This roadmap describes the current implementation and proposed next milestones. 
 - [x] Initialize a fresh MySQL database and bootstrap the first Administrator.
 - [x] Enforce the one-active-season rule safely under concurrent requests.
 - [ ] Review soft-delete, eligibility, and production configuration decisions.
-- [ ] Remove tracked runtime/session files and generated dependencies; add appropriate ignore rules before publishing.
+- [x] Remove tracked runtime/session files and generated dependencies; add appropriate ignore rules.
 - [ ] Production database, deployment, operational documentation, and V1 release.
 
-## Recent Session Updates (2026-12-01)
+## What to work on next
 
-**What was completed:**
-- PlayerStatsPage component fully implemented with season/division filtering
-- PlayersPage enhanced with view/edit mode separation
-- Age limits now properly typed as nullable
-- Zero TypeScript errors, build passes
-- Comprehensive frontend architecture recommendations created
-
-**What to work on next:**
-1. Frontend code reorganization (follow [frontend-cleanup-tracker.xlsx](frontend/frontend-cleanup-tracker.xlsx)).
-   - Extract query/mutation hooks
-   - Separate sub-components
-   - Organize styling into CSS modules
-   - Create shared component library
-2. Detailed player statistics display in modal
-3. Continue the backend feature cleanup checklist; Teams, user creation, and Authentication boundary cleanup are complete.
-
-See the [backend checklist](backend/checklist.md) for a backend-focused breakdown.
+See [next steps](next-steps.md) for the ordered list and the
+[backend checklist](backend/checklist.md) for the backend breakdown.

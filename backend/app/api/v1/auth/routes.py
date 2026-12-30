@@ -1,4 +1,4 @@
-from flask import Blueprint, request, session
+from flask import Blueprint, current_app, request, session
 
 from app.application.auth.services import AuthService
 from app.application.common.responses.api_response import error_response, success_response
@@ -8,10 +8,12 @@ auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
 
 @auth_bp.post("/login")
 def login():
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+    data = data if isinstance(data, dict) else {}
     username = data.get("username", "")
     password = data.get("password", "")
-
+    if not isinstance(username, str) or not isinstance(password, str):
+        return error_response("Username and password must be text.", status_code=400)
     service = AuthService()
     try:
         user = service.login(username, password)
@@ -21,7 +23,8 @@ def login():
     session["user_id"] = user["id"]
     session["username"] = user["username"]
     session["role"] = user["role"]
-
+    # A new session ID prevents reuse of one planted before login.
+    current_app.session_interface.regenerate(session)
     return success_response(message="Login successful.", data=user)
 
 

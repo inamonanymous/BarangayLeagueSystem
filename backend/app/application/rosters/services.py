@@ -23,12 +23,17 @@ class RosterService(BaseService):
         self.team_policy = team_policy or TeamPolicy()
         self.unit_of_work = unit_of_work or SqlAlchemyUnitOfWork()
 
-    def list_for_team(self, team_id: int, *, include_voter_status: bool = False) -> list[RosterEntryData]:
+    def list_for_team(self, team_id: int, *, for_administrator: bool = False) -> list[RosterEntryData]:
         team = self.repository.get_team(team_id)
         self.policy.validate_team_exists(team)
         entries = self.repository.list_for_team(team_id)
-        if include_voter_status:
+        if for_administrator:
             self._attach_voter_statuses(team, entries)
+        else:
+            # This endpoint is public, so personal details are left out.
+            public_fields = ("id", "first_name", "middle_name", "last_name", "is_archived")
+            for entry in entries:
+                entry["player"] = {field: entry["player"][field] for field in public_fields}
         return entries
 
     def _attach_voter_statuses(self, team: TeamSnapshot, entries: list[RosterEntryData]) -> None:

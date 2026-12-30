@@ -6,8 +6,8 @@ import { currentUserQueryKey, loginUser } from '../../shared/api/auth'
 export function useLogin() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [username, setUsername] = useState('admin')
-  const [password, setPassword] = useState('admin123')
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 

@@ -101,7 +101,7 @@ loaded with. HTTP 409 means the game changed since; load the latest data.
 | Read player | `GET` | `/api/v1/players/{playerId}` | Retrieve a player profile. Administrator access is required. |
 | Edit player | `PUT` | `/api/v1/players/{playerId}` | Edit a permanent player profile. Administrator access is required. |
 | Archive/restore player | `DELETE` / `PATCH` | `/api/v1/players/{playerId}` / `/api/v1/players/{playerId}/archive` | Soft-archive or restore a player. Administrator access is required. |
-| List roster | `GET` | `/api/v1/season-teams/{teamId}/roster` | List roster entries for a team. |
+| List roster | `GET` | `/api/v1/season-teams/{teamId}/roster` | List roster entries for a team. Without an Administrator session, players show names only (no birthdate, address, or voter status). |
 | List available roster players | `GET` | `/api/v1/season-teams/{teamId}/available-players` | List active players not assigned to an active team in the same sport and season; Administrator access is required. |
 | Add roster player | `POST` | `/api/v1/season-teams/{teamId}/roster` | Assign a player and jersey number; strict seasons require adult voter verification. Administrator access is required. |
 | Player voter IDs | `GET` / `PUT` | `/api/v1/players/{playerId}/voter-ids` | View or save voter IDs by season year. Administrator access is required. |

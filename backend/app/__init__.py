@@ -24,7 +24,8 @@ from app.domain.models.statistics import (
 def create_app(config_name: str = "development") -> Flask:
     app = Flask(__name__)
     app.config.from_object(get_config(config_name))
-
+    if config_name == "production" and app.config["SECRET_KEY"] in ("", app.config["DEFAULT_SECRET_KEY"]):
+        raise RuntimeError("Set SECRET_KEY before running in production.")
     init_extensions(app)
     register_blueprints(app)
     app.cli.add_command(cleanup_expired_sessions)

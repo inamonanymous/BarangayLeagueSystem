@@ -41,7 +41,7 @@ and traces are ignored in `e2e\results` and `e2e\test-results`; failure traces
 can include test data and should be handled accordingly. All example data is
 fictional and local to the disposable test environment.
 
-The workbook records the 2026-12-28 findings as a snapshot; rerunning the
-exporter does not automatically reassess those findings. Passing these tests
+The workbook's findings are written by hand in `export-results.mjs`; rerunning
+the exporter does not reassess them. Passing these tests
 does not imply complete coverage. In particular, the skipped MySQL test and
 browser paths listed on the workbook's Coverage gaps sheet remain unverified.

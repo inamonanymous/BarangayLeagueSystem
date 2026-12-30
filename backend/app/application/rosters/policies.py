@@ -93,8 +93,6 @@ class RosterPolicy(BasePolicy):
     def validate_division_gender_policy(self, gender: str, division: DivisionSnapshot) -> None:
         normalized_gender = gender.strip().lower()
         normalized_gender_policy = division.gender_policy.strip().lower()
-        print(normalized_gender)
-        print(division.gender_policy)
         if normalized_gender_policy == "male_only" and normalized_gender != "male":
             raise ValueError("Division only allows male players.")
         if normalized_gender_policy == "female_only" and normalized_gender != "female":
@@ -102,7 +100,6 @@ class RosterPolicy(BasePolicy):
         if normalized_gender_policy == "any" and normalized_gender not in {"male", "female", "other"}:
             raise ValueError("Division allows only 'male', 'female', or 'any' gender.")
         # If division.gender_policy is not one of the expected values, raise an error
-        print(normalized_gender_policy)
         if normalized_gender_policy not in {"male_only", "female_only", "any"}:
             raise ValueError("Invalid division gender policy.")
 

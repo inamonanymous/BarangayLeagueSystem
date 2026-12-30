@@ -10,4 +10,6 @@ def get_config(name: str = "development"):
         "production": ProductionConfig,
         "testing": TestingConfig,
     }
-    return configs.get(name, DevelopmentConfig)
+    if name not in configs:
+        raise ValueError(f"Unknown configuration: {name}")
+    return configs[name]

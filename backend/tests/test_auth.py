@@ -1,7 +1,15 @@
+from datetime import date
+
 import pytest
 
 from app import create_app
+from app.domain.models.players import Player
 from app.domain.models.roles import Role
+from app.domain.models.rosters import Roster
+from app.domain.models.season_sport_divisions import SeasonSportDivision
+from app.domain.models.season_sports import SeasonSport
+from app.domain.models.season_teams import SeasonTeam
+from app.domain.models.seasons import Season
 from app.domain.models.users import User
 from app.extensions import db
 
@@ -112,6 +120,54 @@ def test_authorization_uses_current_role_instead_of_session_role(client):
         "/api/v1/users/",
         json={"username": "viewer1", "password": "viewer-pass-123", "role": "Viewer"},
     ).status_code == 403
+
+
+def test_login_issues_a_new_session_id_and_rejects_non_text(client):
+    credentials = {"username": "admin", "password": "admin123"}
+    client.post("/api/v1/auth/login", json=credentials)
+    before = client.get_cookie("session").value
+    client.post("/api/v1/auth/login", json=credentials)
+
+    assert client.get_cookie("session").value != before
+    assert client.post("/api/v1/auth/login", json={"username": "admin", "password": 1}).status_code == 400
+    assert client.post("/api/v1/auth/login", json=["admin"]).status_code == 401
+
+
+def test_production_requires_its_own_secret(monkeypatch):
+    monkeypatch.setattr("app.config.production.ProductionConfig.SECRET_KEY", "dev-secret-key")
+    with pytest.raises(RuntimeError):
+        create_app("production")
+    with pytest.raises(ValueError):
+        create_app("prodution")
+
+
+def test_public_roster_hides_personal_details(client):
+    season = Season(name="S", year=2026, season_status="REGISTRATION")
+    db.session.add(season)
+    db.session.flush()
+    season_sport = SeasonSport(season_id=season.id, name="Ball")
+    db.session.add(season_sport)
+    db.session.flush()
+    division = SeasonSportDivision(
+        season_sport_id=season_sport.id, name="Open", gender_policy="ANY",
+        minimum_roster_size=1, maximum_roster_size=5,
+    )
+    db.session.add(division)
+    db.session.flush()
+    team = SeasonTeam(season_sport_division_id=division.id, name="Red", barangay="Example")
+    player = Player(first_name="Ana", last_name="Cruz", birthdate=date(2000, 1, 1), gender="female", address="Secret St")
+    db.session.add_all([team, player])
+    db.session.flush()
+    db.session.add(Roster(season_team_id=team.id, player_id=player.id, jersey_number="1"))
+    db.session.commit()
+    url = f"/api/v1/season-teams/{team.id}/roster"
+
+    public = client.get(url).get_json()["data"][0]["player"]
+    assert public["first_name"] == "Ana"
+    assert not {"address", "birthdate", "gender"} & public.keys()
+
+    client.post("/api/v1/auth/login", json={"username": "admin", "password": "admin123"})
+    assert client.get(url).get_json()["data"][0]["player"]["address"] == "Secret St"
 
 
 def test_logout_clears_session(client):

@@ -106,11 +106,13 @@ summary.addRows([
   { name: 'Environment', value: 'Local Windows; Chrome; disposable in-memory SQLite and temporary sessions. Not a production or MySQL test.' },
   { name: 'TypeScript', value: 'Frontend type check was run separately; see e2e/README.md. It is not parsed into this workbook.' },
   { name: 'Interpretation', value: 'Results apply only to listed scenarios. Backend rows are existing pytest cases; inspect source for exact steps and assertions.' },
-  { name: 'Findings date', value: 'Findings were recorded on 2026-12-28 and are not automatically re-evaluated by this exporter.' },
+  { name: 'Findings date', value: 'Findings were recorded on 2026-12-28, updated by hand on 2026-12-30, and are not automatically re-evaluated by this exporter.' },
 ])
 risks.addRows([
-  { id: 'R-01', priority: 'High', type: 'Configuration risk', finding: 'Production configuration inherits a known development fallback secret when SECRET_KEY is unset.', evidence: 'backend/app/config/base.py and production.py. Require an explicitly configured secret before production deployment; verify production settings.' },
-  { id: 'R-02', priority: 'Medium', type: 'UX / credential risk', finding: 'Login pre-fills a fixed administrator username and password and tells users to use a seeded account, while the documented setup creates an administrator interactively.', evidence: 'frontend/src/features/auth/LoginPage.tsx and README.md. Remove prefilled values and clarify setup instructions.' },
+  { id: 'R-01', priority: 'High', type: 'Configuration risk', finding: 'FIXED 2026-12-30: production accepted a known fallback secret, and production mode could not be selected.', evidence: 'APP_ENV selects the mode in backend/wsgi.py; startup fails without SECRET_KEY. Covered by tests/test_auth.py.' },
+  { id: 'R-02', priority: 'Medium', type: 'UX / credential risk', finding: 'FIXED 2026-12-30: login pre-filled a fixed administrator username and password.', evidence: 'frontend/src/features/auth/useLogin.ts and LoginPage.tsx.' },
+  { id: 'R-05', priority: 'High', type: 'Privacy', finding: 'FIXED 2026-12-30: the public roster endpoint returned birthdates, addresses and gender without login.', evidence: 'RosterService.list_for_team. Covered by tests/test_auth.py.' },
+  { id: 'R-06', priority: 'Medium', type: 'Security risk', finding: 'OPEN: login has no rate limit, so passwords can be guessed repeatedly.', evidence: 'backend/app/api/v1/auth/routes.py. Add a limit before public deployment.' },
   { id: 'R-03', priority: 'Medium', type: 'Verification risk', finding: 'MySQL concurrent season activation was skipped; the isolated SQLite run cannot establish production database concurrency behavior.', evidence: 'tests/test_mysql_season_concurrency.py. Run separately against an explicitly provisioned disposable migrated MySQL database.' },
   { id: 'R-04', priority: 'Medium', type: 'Maintenance risk', finding: 'The backend suite reports Flask-Session filesystem configuration deprecation warnings.', evidence: 'Backend pytest output: 420 warnings during the 2026-12-28 run. Plan a supported session-backend migration and verify cleanup behavior.' },
 ])

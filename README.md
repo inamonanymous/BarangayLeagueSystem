@@ -26,8 +26,6 @@ For feature-by-feature diagrams and code entry points, see the [current system f
 - Node.js compatible with the locked frontend dependencies: Node 20.19.x or 22.12+.
 - A MySQL database and an Administrator account for administrative actions.
 
-Do not run `repair_db.py` as a setup shortcut: it is a legacy repair script, not a supported bootstrap procedure.
-
 ## Local development on Windows
 
 Run these commands from the repository root in PowerShell:
@@ -39,7 +37,7 @@ Set-Location frontend
 npm ci
 ```
 
-`npm ci` replaces the contents of `frontend\node_modules`. This repository currently tracks installed dependencies, so review the repository hygiene warning below before running it in an existing checkout.
+`npm ci` replaces the contents of `frontend\node_modules`.
 
 In a new terminal, set a development database URL and secret for the current process, then start the backend:
 
@@ -117,6 +115,8 @@ From `frontend`, run the TypeScript check and production build:
 npm run build
 ```
 
+Browser tests are described in [e2e/README.md](e2e/README.md).
+
 ## Demo data
 
 Demo scripts run only when explicitly invoked, not on application startup or browser refresh. They use the configured development `DATABASE_URL`; **never run them against production**.
@@ -138,4 +138,17 @@ Reruns skip existing entries and may create missing ones. `--check` is read-only
 
 ## Before uploading
 
-This repository currently tracks generated dependencies, Python bytecode, frontend build outputs, and Flask session files. Review tracked files and remove runtime/session data and generated dependencies from version control before publishing; adding ignore rules alone will not untrack existing files. Session files may contain sensitive authentication state. Do not commit credentials, `.env` files, or real player data. These cleanup steps have not yet been performed.
+Do not commit `.env` files, session files (they may contain sensitive
+authentication state), real player data or credentials. `.gitignore` covers
+`.env`, sessions, dependencies and build output.
+
+## Running in production
+
+Set `APP_ENV=production` and a long random `SECRET_KEY`; startup fails without
+the secret. The default is `development`. Flask's built-in server and the Vite
+development server are not production servers, and deployment has not been
+tested. Login has no rate limit yet.
+
+## Continuing the project
+
+Start with [next steps](docs/next-steps.md).

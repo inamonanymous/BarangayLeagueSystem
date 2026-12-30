@@ -111,7 +111,7 @@ def set_team_archive_state(team_id: int):
 @teams_bp.get("/season-teams/<int:team_id>/roster")
 def list_roster(team_id: int):
     try:
-        entries = RosterService().list_for_team(team_id, include_voter_status=is_administrator())
+        entries = RosterService().list_for_team(team_id, for_administrator=is_administrator())
     except LookupError as exc:
         return error_response(str(exc), status_code=404)
     return success_response("Roster retrieved.", entries)

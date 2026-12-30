@@ -34,6 +34,7 @@ Last reviewed: **2026-12-17**
 
 ## Planned features
 
+- [ ] Live game recording and configurable scoring ([REV-001](../revision-history.md), [design](09-live-game-recording-v1.md)); LR-1 (stop stale statistics saves) is next.
 - [ ] Venues and Rounds, subject to the scheduling and V1 design decisions.
 - [ ] Season/career statistics and leaderboards.
 - [ ] Playoffs, audit logs, and reports.

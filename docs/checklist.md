@@ -50,7 +50,14 @@ This roadmap describes the current implementation and proposed next milestones. 
    - [x] Calculate and display standings from finalized games.
    - [x] Back up, restore-test and migrate the local database.
    - [ ] Manually verify results, statistics and standings; back up and migrate other target databases separately.
-4. **Later competition features**
+4. **Live game recording** ([REV-001](revision-history.md), [design](backend/09-live-game-recording-v1.md)); do before playoffs
+   - [ ] LR-1: stop stale saves from overwriting statistics.
+   - [ ] LR-2: scoring methods and set scores.
+   - [ ] LR-3: configurable actions.
+   - [ ] LR-4: entry log, undo and corrections.
+   - [ ] LR-5: live mode and encoder screen.
+   - [ ] LR-6: offline queue (optional).
+5. **Later competition features**
    - [ ] Season/career statistics, playoffs, dashboard reporting, and venues as needed by the agreed scheduling design.
 
 ## Foundation and documentation

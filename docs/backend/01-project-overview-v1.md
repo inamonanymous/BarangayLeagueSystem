@@ -156,7 +156,6 @@ Viewers shall be able to access schedules, standings, statistics, and game resul
 The following features are excluded from Version 1:
 
 * Live game streaming
-* Real-time score updates
 * Push notifications
 * Team self-registration
 * Online payment processing
@@ -165,3 +164,7 @@ The following features are excluded from Version 1:
 * Advanced analytics and AI predictions
 
 These features may be considered in future releases.
+
+**REV-001:** [Live game recording](09-live-game-recording-v1.md), including
+score updates during a game, is now planned for Version 1. See the
+[revision history](../revision-history.md).

@@ -20,6 +20,12 @@ This file separates the documented Version 1 target from what is currently imple
 | Frontend | Login, dashboard, Add User, Players, and a season workspace with separate setup, teams, schedule, results and standings sections, plus game details. Team and roster data stays cached until changed or manually refreshed; other selected data uses a one-minute freshness period. |
 | Database migrations | Roles/legacy user-role conversion, Seasons, seasonal configuration, SeasonTeam, Player, Roster, eligibility, archive fields, games, and schedule lock. |
 
+## Planned Design Revisions
+
+| Revision | Area | Status |
+| --- | --- | --- |
+| [REV-001](../revision-history.md) | [Live game recording and configurable scoring](09-live-game-recording-v1.md), milestones LR-1 to LR-6 | Not started. Until LR-1, saving an outdated statistics sheet can overwrite another user's entries. |
+
 ## Implemented Tables
 
 The current ORM models cover `users`, `roles`, `seasons`, `season_sports`, `season_sport_divisions`, `season_teams`, `players`, `player_voter_ids`, `rosters`, `season_player_eligibilities`, `games`, result reopening history, sport statistic configurations and types, game participants, player game statistics, team points, and the singleton `schedule_lock`. The migration chain creates these feature tables; its first migration assumes a `users` table already exists.

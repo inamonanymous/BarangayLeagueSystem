@@ -524,3 +524,29 @@ Examples:
 * Team Registration
 * Game Finalization
 * User Management
+
+---
+
+# Live Recording Rules (REV-001, planned)
+
+## BR-058
+
+Recorded entries shall not be overwritten or deleted; they may only be voided,
+with the user and time kept.
+
+## BR-059
+
+A repeated submission of the same entry shall be counted once.
+
+## BR-060
+
+During a live game, an Encoder shall record only for the assigned team.
+
+## BR-061
+
+A save based on outdated statistics shall be rejected.
+
+## BR-062
+
+Scoring methods and actions shall be configured per season sport, not by sport
+name in code, and shall lock once the first entry is recorded.

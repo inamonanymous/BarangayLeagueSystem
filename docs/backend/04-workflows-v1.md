@@ -206,6 +206,14 @@ Allows an encoder to record game scores and player statistics.
 * Game data is stored.
 * Game remains editable until finalized.
 
+## Live Recording (REV-001, planned)
+
+1. Administrator starts live recording and assigns an encoder to each team.
+2. Encoders tap a player and an action; mistakes are undone, not overwritten.
+3. Administrator ends the live game, then reviews and finalizes it.
+
+See [live game recording](09-live-game-recording-v1.md).
+
 ---
 
 # 7. Finalize Game

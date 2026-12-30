@@ -186,6 +186,14 @@ This module manages game execution and result encoding.
 * Update player statistics
 * View game box scores
 
+### Live Recording (REV-001, planned)
+
+* Record actions during a game, with undo and later corrections
+* Assign one encoder to each team
+* Configure action buttons and the scoring method per season sport
+
+See [live game recording](09-live-game-recording-v1.md).
+
 ---
 
 # 8. Statistics Module

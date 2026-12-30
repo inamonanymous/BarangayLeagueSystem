@@ -394,6 +394,10 @@ Team points use a separate `game_team_points` table; timestamps are not stored.
 | created_at        | DATETIME      |
 | updated_at        | DATETIME      |
 
+**REV-001 (planned):** these values become totals of an entry log. New tables
+`game_events`, `sport_actions` and `game_encoders` are defined in
+[live game recording](09-live-game-recording-v1.md#4-data-changes).
+
 ---
 
 # 15. PlayoffBracket

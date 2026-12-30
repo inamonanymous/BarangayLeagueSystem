@@ -1,29 +1,8 @@
-import { useState } from 'react'
-import { AxiosError } from 'axios'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  createSeasonDivision, createSeasonSport, getSeasonConfiguration,
-  removeDivisionFromSeasonSport, removeSportFromSeason, seasonsQueryKey,
-  updateSeasonDivision, updateSeasonSport, type ConfiguredDivision,
-} from '../../shared/api/seasons'
+import { type ConfiguredDivision } from '../../shared/api/seasons'
 import SelectionTabs, { selectedTabId } from '../../shared/components/SelectionTabs'
 import StatisticConfigurationEditor from './StatisticConfigurationEditor'
-import { seasonDataStaleTime } from './queryOptions'
-
-interface ApiErrorResponse {
-  message?: string
-  errors?: Record<string, string[]>
-}
-
-function errorMessage(error: unknown): string {
-  if (error instanceof AxiosError) {
-    const body = error.response?.data as ApiErrorResponse | undefined
-    return (body?.errors ? Object.values(body.errors).flat()[0] : undefined)
-      ?? body?.message ?? 'Request failed.'
-  }
-  if (error instanceof Error) return error.message
-  return 'Request failed.'
-}
+import { SeasonSportForm, SeasonDivisionForm } from './SeasonSetupForms'
+import { errorMessage, useSeasonSetup } from './useSeasonSetup'
 
 interface Props {
   seasonId: number
@@ -31,79 +10,8 @@ interface Props {
 }
 
 function SeasonSetupSection({ seasonId, isAdmin }: Props) {
-  const queryClient = useQueryClient()
-  const [sportName, setSportName] = useState('')
-  const [sportDescription, setSportDescription] = useState('')
-  const [divisionName, setDivisionName] = useState('')
-  const [genderPolicy, setGenderPolicy] = useState<ConfiguredDivision['gender_policy']>('ANY')
-  const [minimumAge, setMinimumAge] = useState('12')
-  const [maximumAge, setMaximumAge] = useState('65')
-  const [minimumRoster, setMinimumRoster] = useState('5')
-  const [maximumRoster, setMaximumRoster] = useState('15')
-  const [selectedSport, setSelectedSport] = useState<number | null>(null)
-  const [selectedDivisions, setSelectedDivisions] = useState<Record<number, number>>({})
-  const [editingSport, setEditingSport] = useState<{ id: number; name: string; description: string } | null>(null)
-  const [editingDivision, setEditingDivision] = useState<ConfiguredDivision | null>(null)
-  const [error, setError] = useState('')
-  const queryKey = [...seasonsQueryKey, seasonId, 'configuration']
-  const configurationQuery = useQuery({
-    queryKey,
-    queryFn: () => getSeasonConfiguration(seasonId),
-    enabled: Number.isInteger(seasonId) && seasonId > 0,
-    staleTime: seasonDataStaleTime,
-  })
-  const refresh = () => queryClient.invalidateQueries({ queryKey })
-  const onError = (caught: unknown) => setError(errorMessage(caught))
-  const onSuccess = async () => { setError(''); await refresh() }
-  const createSport = useMutation({
-    mutationFn: () => createSeasonSport(seasonId, sportName.trim(), sportDescription.trim()),
-    onSuccess: async (sport) => {
-      setSportName(''); setSportDescription(''); setSelectedSport(sport.id)
-      await onSuccess()
-    },
-    onError,
-  })
-  const editSport = useMutation({
-    mutationFn: (sport: { id: number; name: string; description: string }) =>
-      updateSeasonSport(seasonId, sport.id, sport.name.trim(), sport.description.trim()),
-    onSuccess: async () => { setEditingSport(null); await onSuccess() },
-    onError,
-  })
-  const removeSport = useMutation({
-    mutationFn: (id: number) => removeSportFromSeason(seasonId, id),
-    onSuccess, onError,
-  })
-  const createDivision = useMutation({
-      mutationFn: (sportId: number) => createSeasonDivision(sportId, {
-        name: divisionName.trim(),
-        gender_policy: genderPolicy,
-        minimum_roster_size: Number(minimumRoster),
-        maximum_roster_size: Number(maximumRoster),
-        minimum_age_limit: minimumAge.trim() === "" ? null : Number(minimumAge),
-        maximum_age_limit: maximumAge.trim() === "" ? null : Number(maximumAge),
-      }),
-    onSuccess: async (division) => {
-      setDivisionName('')
-      setSelectedDivisions((previous) => ({ ...previous, [division.season_sport_id]: division.id }))
-      await onSuccess()
-    },
-    onError,
-  })
-  const editDivision = useMutation({
-    mutationFn: (division: ConfiguredDivision) => updateSeasonDivision(division.season_sport_id, division.id, {
-      name: division.name.trim(), gender_policy: division.gender_policy,
-      minimum_roster_size: division.minimum_roster_size, maximum_roster_size: division.maximum_roster_size,
-      minimum_age_limit: division.minimum_age_limit,
-      maximum_age_limit: division.maximum_age_limit,
-    }),
-    onSuccess: async () => { setEditingDivision(null); await onSuccess() },
-    onError,
-  })
-  const removeDivision = useMutation({
-    mutationFn: ({ sportId, divisionId }: { sportId: number; divisionId: number }) =>
-      removeDivisionFromSeasonSport(sportId, divisionId),
-    onSuccess, onError,
-  })
+  const model = useSeasonSetup(seasonId)
+  const { selectedSport, setSelectedSport, selectedDivisions, setSelectedDivisions, editingSport, setEditingSport, editingDivision, setEditingDivision, error, configurationQuery, editSport, removeSport, editDivision, removeDivision } = model
 
   if (configurationQuery.isPending) return <p>Loading season configuration...</p>
   if (configurationQuery.isError) return (
@@ -124,12 +32,7 @@ function SeasonSetupSection({ seasonId, isAdmin }: Props) {
       {!open ? <p role="status">Sports and divisions are read-only outside Planning or Registration.</p> : null}
       {error ? <p role="alert">{error}</p> : null}
       {isAdmin && open ? (
-        <form onSubmit={(event) => { event.preventDefault(); setError(''); createSport.mutate() }}>
-          <h3>Add sport to this season</h3>
-          <label>Sport name <input required maxLength={100} value={sportName} onChange={(event) => setSportName(event.target.value)} /></label>
-          <label>Description <input value={sportDescription} onChange={(event) => setSportDescription(event.target.value)} /></label>
-          <button type="submit" disabled={createSport.isPending}>Create sport</button>
-        </form>
+        <SeasonSportForm model={model} />
       ) : null}
       <section id="season-divisions">
         <h3>Sports and divisions</h3>
@@ -214,18 +117,7 @@ function SeasonSetupSection({ seasonId, isAdmin }: Props) {
                     />
                   ) : <p>No divisions in this sport yet.</p>}
                   {isAdmin && open && sport.id === activeSportId ? (
-                    <form onSubmit={(event) => { event.preventDefault(); setError(''); createDivision.mutate(sport.id) }}>
-                      <h5>Add division to {sport.name}</h5>
-                      <label>Division name <input required maxLength={100} value={divisionName} onChange={(event) => setDivisionName(event.target.value)} /></label>
-                      <label>Gender policy <select value={genderPolicy} onChange={(event) => setGenderPolicy(event.target.value as ConfiguredDivision['gender_policy'])}>
-                        <option value="ANY">Any</option><option value="MALE_ONLY">Male only</option><option value="FEMALE_ONLY">Female only</option>
-                      </select></label>
-                      <label>Minimum roster <input required type="number" min="1" value={minimumRoster} onChange={(event) => setMinimumRoster(event.target.value)} /></label>
-                      <label>Maximum roster <input required type="number" min="1" value={maximumRoster} onChange={(event) => setMaximumRoster(event.target.value)} /></label>
-                      <label>Minimum age <input required type="number" min="1" value={minimumAge} onChange={(event) => setMinimumAge(event.target.value)} /></label>
-                      <label>Maximum age <input required type="number" min="1" value={maximumAge} onChange={(event) => setMaximumAge(event.target.value)} /></label>
-                      <button type="submit" disabled={createDivision.isPending}>Create division</button>
-                    </form>
+                    <SeasonDivisionForm model={model} sportId={sport.id} sportName={sport.name} />
                   ) : null}
                 </article>
               ),

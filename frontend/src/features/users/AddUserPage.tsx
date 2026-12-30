@@ -1,21 +1,11 @@
-import { useState } from 'react'
-import { AxiosError } from 'axios'
 import { Navigate } from 'react-router-dom'
-import { createUser, type UserRole } from '../../shared/api/auth'
+import { type UserRole } from '../../shared/api/auth'
 import { useCurrentUser } from '../auth/useCurrentUser'
-
-interface ApiErrorResponse {
-  message?: string
-}
+import { useAddUser } from './useAddUser'
 
 function AddUserPage() {
   const { data: currentUser, isPending } = useCurrentUser()
-  const [username, setUsername] = useState('')
-  const [password, setPassword] = useState('')
-  const [role, setRole] = useState<UserRole>('Encoder')
-  const [message, setMessage] = useState('')
-  const [error, setError] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  const { username, setUsername, password, setPassword, role, setRole, message, error, isSubmitting, handleSubmit } = useAddUser()
 
   if (isPending) {
     return <p>Loading account...</p>
@@ -27,29 +17,6 @@ function AddUserPage() {
 
   if (currentUser.role !== 'Administrator') {
     return <p role="alert">Only administrators can add users.</p>
-  }
-
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setMessage('')
-    setError('')
-    setIsSubmitting(true)
-
-    try {
-      const result = await createUser(username.trim(), password, role)
-      setMessage(`User ${result.data.username} was created as ${result.data.role}.`)
-      setUsername('')
-      setPassword('')
-    } catch (caughtError: unknown) {
-      if (caughtError instanceof AxiosError) {
-        const response = caughtError.response?.data as ApiErrorResponse | undefined
-        setError(response?.message ?? 'Could not create user.')
-      } else {
-        setError('Could not create user.')
-      }
-    } finally {
-      setIsSubmitting(false)
-    }
   }
 
   return (

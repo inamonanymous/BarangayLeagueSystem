@@ -1,4 +1,4 @@
-import axios from 'axios'
+import { api, type ApiResponse } from './client'
 
 export interface CurrentUser {
   id: number
@@ -16,17 +16,7 @@ export interface CreatedUser {
   is_active: boolean
 }
 
-interface ApiResponse<T> {
-  message: string
-  data: T
-}
-
 export const currentUserQueryKey = ['currentUser'] as const
-
-const api = axios.create({
-  baseURL: '/api/v1',
-  withCredentials: true,
-})
 
 export async function loginUser(username: string, password: string): Promise<ApiResponse<CurrentUser>> {
   const response = await api.post<ApiResponse<CurrentUser>>('/auth/login', { username, password })

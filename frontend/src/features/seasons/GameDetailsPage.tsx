@@ -1,9 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { getDivisionGames, getSeasonConfiguration, getTeamsForDivision, seasonsQueryKey } from '../../shared/api/seasons'
 import { useCurrentUser } from '../auth/useCurrentUser'
 import GameResultControls from './GameResultControls'
-import { seasonDataStaleTime } from './queryOptions'
+import { useGameDetails } from './useGameDetails'
 
 function GameDetailsPage() {
   const { seasonId: seasonParam, divisionId: divisionParam, gameId: gameParam } = useParams()
@@ -14,26 +12,7 @@ function GameDetailsPage() {
   const [params] = useSearchParams()
   const from = params.get('from') === 'schedule' ? 'schedule' : 'results'
   const { data: user } = useCurrentUser()
-  const configuration = useQuery({
-    queryKey: [...seasonsQueryKey, seasonId, 'configuration'],
-    queryFn: () => getSeasonConfiguration(seasonId),
-    enabled: validIds,
-    staleTime: seasonDataStaleTime,
-  })
-  const sport = configuration.data?.sports.find((item) => item.divisions.some((division) => division.id === divisionId))
-  const division = sport?.divisions.find((item) => item.id === divisionId)
-  const games = useQuery({
-    queryKey: ['division-games', divisionId],
-    queryFn: () => getDivisionGames(divisionId),
-    enabled: Boolean(sport),
-    staleTime: seasonDataStaleTime,
-  })
-  const teams = useQuery({
-    queryKey: ['season-teams', divisionId],
-    queryFn: () => getTeamsForDivision(divisionId),
-    enabled: Boolean(sport),
-    staleTime: seasonDataStaleTime,
-  })
+  const { configuration, sport, division, games, teams } = useGameDetails(seasonId, divisionId, validIds)
   const back = `/seasons/${seasonId}/configuration?section=${from}${sport ? `&sport=${sport.id}&division=${divisionId}` : ''}`
 
   if (!validIds) return <p role="alert">Invalid game location.</p>

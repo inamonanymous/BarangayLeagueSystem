@@ -1,36 +1,18 @@
-import { useState } from 'react'
-import { AxiosError } from 'axios'
 import { Link } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getTeamsForDivision, registerTeam, setTeamArchived, updateTeam, type SeasonStatus, type SeasonTeam } from '../../shared/api/seasons'
+import { type SeasonStatus } from '../../shared/api/seasons'
 import SelectionTabs, { selectedTabId } from '../../shared/components/SelectionTabs'
 import TeamRosterSection from './TeamRosterSection'
-import { seasonDataStaleTime } from './queryOptions'
+import TeamRegistrationForm from './TeamRegistrationForm'
+import { getErrorMessage, useSeasonTeams } from './useSeasonTeams'
 
 interface SeasonTeamsSectionProps {
   divisionAssignmentId: number
   minimumRosterSize: number
   seasonStatus: SeasonStatus
-  voterRequired: boolean
   registrationStartDate: string | null
   registrationEndDate: string | null
   isAdmin: boolean
   isActive: boolean
-}
-
-interface ApiErrorResponse {
-  message?: string
-  errors?: Record<string, string[]>
-}
-
-function getErrorMessage(error: unknown): string {
-  if (error instanceof AxiosError) {
-    const response = error.response?.data as ApiErrorResponse | undefined
-    return (response?.errors ? Object.values(response.errors).flat()[0] : undefined)
-      ?? response?.message
-      ?? 'Could not load or register teams.'
-  }
-  return 'Could not load or register teams.'
 }
 
 function todayLocal(): string {
@@ -44,70 +26,13 @@ function SeasonTeamsSection({
   divisionAssignmentId,
   minimumRosterSize,
   seasonStatus,
-  voterRequired,
   registrationStartDate,
   registrationEndDate,
   isAdmin,
   isActive,
 }: SeasonTeamsSectionProps) {
-  const queryClient = useQueryClient()
-  const queryKey = ['season-teams', divisionAssignmentId] as const
-  const [name, setName] = useState('')
-  const [barangay, setBarangay] = useState('')
-  const [coachName, setCoachName] = useState('')
-  const [managerName, setManagerName] = useState('')
-  const [teamColor, setTeamColor] = useState('')
-  const [editingTeam, setEditingTeam] = useState<SeasonTeam | null>(null)
-  const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null)
-  const [error, setError] = useState('')
-  const [isRegisterFormOpen, setIsRegisterFormOpen] = useState(false)
-  const teamsQuery = useQuery({
-    queryKey,
-    queryFn: () => getTeamsForDivision(divisionAssignmentId),
-    enabled: isActive,
-    staleTime: seasonDataStaleTime,
-  })
-  const registerMutation = useMutation({
-    mutationFn: (payload: Omit<SeasonTeam, 'id' | 'season_sport_division_id' | 'is_archived' | 'created_at' | 'updated_at'>) =>
-      registerTeam(divisionAssignmentId, payload),
-    onSuccess: async (team) => {
-      setSelectedTeamId(team.id)
-      setName('')
-      setBarangay('')
-      setCoachName('')
-      setManagerName('')
-      setTeamColor('')
-      setIsRegisterFormOpen(false)
-      await queryClient.invalidateQueries({ queryKey })
-    },
-    onError: (caught) => setError(getErrorMessage(caught)),
-  })
-  const updateTeamMutation = useMutation({
-    mutationFn: (team: SeasonTeam) => updateTeam(team.id, {
-      name: team.name.trim(),
-      barangay: team.barangay.trim(),
-      coach_name: team.coach_name,
-      manager_name: team.manager_name,
-      team_color: team.team_color,
-    }),
-    onSuccess: async () => {
-      setEditingTeam(null)
-      setError('')
-      await queryClient.invalidateQueries({ queryKey })
-    },
-    onError: (caught) => setError(getErrorMessage(caught)),
-  })
-  const archiveTeamMutation = useMutation({
-    mutationFn: ({ teamId, archived }: { teamId: number; archived: boolean }) => setTeamArchived(teamId, archived),
-    onSuccess: async () => {
-      setError('')
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey }),
-        queryClient.invalidateQueries({ queryKey: ['players', 'available'] }),
-      ])
-    },
-    onError: (caught) => setError(getErrorMessage(caught)),
-  })
+  const model = useSeasonTeams(divisionAssignmentId, isActive)
+  const { editingTeam, setEditingTeam, selectedTeamId, setSelectedTeamId, error, setError, isRegisterFormOpen, setIsRegisterFormOpen, teamsQuery, registerMutation, updateTeamMutation, archiveTeamMutation } = model
 
   const today = todayLocal()
   const hasRegistrationWindow = registrationStartDate !== null && registrationEndDate !== null
@@ -119,17 +44,6 @@ function SeasonTeamsSection({
     teamsQuery.data?.map((team) => team.id) ?? [],
     selectedTeamId ?? teamsQuery.data?.find((team) => !team.is_archived)?.id ?? null,
   )
-
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    registerMutation.mutate({
-      name: name.trim(),
-      barangay: barangay.trim(),
-      coach_name: coachName.trim() || null,
-      manager_name: managerName.trim() || null,
-      team_color: teamColor.trim() || null,
-    })
-  }
 
   return (
     <section style={{ marginTop: '0.85rem', paddingTop: '0.75rem', borderTop: '1px solid #e2e8f0' }}>
@@ -176,27 +90,7 @@ function SeasonTeamsSection({
       )}
       {registerMutation.isSuccess ? <p role="status">Team added.</p> : null}
       {canRegister && isRegisterFormOpen ? (
-        <form onSubmit={handleSubmit} className="team-registration-form">
-          <label style={{ display: 'grid', gap: '0.25rem' }}>Team name
-            <input required maxLength={150} value={name} onChange={(event) => setName(event.target.value)} />
-          </label>
-          <label style={{ display: 'grid', gap: '0.25rem' }}>Barangay
-            <input required maxLength={150} value={barangay} onChange={(event) => setBarangay(event.target.value)} />
-          </label>
-          <label style={{ display: 'grid', gap: '0.25rem' }}>Coach
-            <input maxLength={150} value={coachName} onChange={(event) => setCoachName(event.target.value)} />
-          </label>
-          <label style={{ display: 'grid', gap: '0.25rem' }}>Manager
-            <input maxLength={150} value={managerName} onChange={(event) => setManagerName(event.target.value)} />
-          </label>
-          <label style={{ display: 'grid', gap: '0.25rem' }}>Team color
-            <input maxLength={50} value={teamColor} onChange={(event) => setTeamColor(event.target.value)} />
-          </label>
-          <button type="submit" disabled={registerMutation.isPending}>
-            {registerMutation.isPending ? 'Registering...' : 'Register team'}
-          </button>
-          <button type="button" onClick={() => setIsRegisterFormOpen(false)}>Cancel</button>
-        </form>
+        <TeamRegistrationForm model={model} />
       ) : null}
       {teamsQuery.data?.length === 0 ? <p>No teams registered in this division yet.</p> : null}
       {teamsQuery.data?.length ? (
@@ -256,10 +150,10 @@ function SeasonTeamsSection({
                 ) : null}
                 <TeamRosterSection
                   teamId={team.id}
+                  divisionAssignmentId={divisionAssignmentId}
                   teamArchived={team.is_archived}
                   minimumRosterSize={minimumRosterSize}
                   seasonStatus={seasonStatus}
-                  voterRequired={voterRequired}
                   registrationStartDate={registrationStartDate}
                   registrationEndDate={registrationEndDate}
                   isAdmin={isAdmin}

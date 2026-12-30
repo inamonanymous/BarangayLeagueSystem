@@ -1,13 +1,10 @@
-import { useState } from 'react'
-import { AxiosError } from 'axios'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { getSeasonConfiguration, seasonsQueryKey, type SeasonConfiguration } from '../../shared/api/seasons'
+import { type SeasonConfiguration } from '../../shared/api/seasons'
 import { useCurrentUser } from '../auth/useCurrentUser'
 import DivisionScheduleSection from './DivisionScheduleSection'
 import SeasonSetupSection from './SeasonSetupSection'
 import SeasonTeamsSection from './SeasonTeamsSection'
-import { seasonDataStaleTime } from './queryOptions'
+import { errorMessage, useSeasonWorkspace } from './useSeasonWorkspace'
 
 const sections = [
   ['overview', 'Overview'],
@@ -21,14 +18,6 @@ type Section = typeof sections[number][0]
 
 function isSection(value: string | null): value is Section {
   return sections.some(([id]) => id === value)
-}
-
-function errorMessage(error: unknown): string {
-  if (error instanceof AxiosError) {
-    const body = error.response?.data as { message?: string } | undefined
-    return body?.message ?? 'Could not load season data.'
-  }
-  return error instanceof Error ? error.message : 'Could not load season data.'
 }
 
 function Overview({ configuration, isAdmin }: { configuration: SeasonConfiguration; isAdmin: boolean }) {
@@ -73,35 +62,9 @@ function SeasonConfigurationPage() {
   const [params, setParams] = useSearchParams()
   const sectionParam = params.get('section')
   const section = isSection(sectionParam) ? sectionParam : 'overview'
-  const queryClient = useQueryClient()
   const { data: currentUser } = useCurrentUser()
   const isAdmin = currentUser?.role === 'Administrator'
-  const [refreshing, setRefreshing] = useState(false)
-  const [refreshStatus, setRefreshStatus] = useState('')
-  const queryKey = [...seasonsQueryKey, seasonId, 'configuration']
-  const query = useQuery({
-    queryKey,
-    queryFn: () => getSeasonConfiguration(seasonId),
-    enabled: validId,
-    staleTime: seasonDataStaleTime,
-  })
-
-  async function refreshData() {
-    setRefreshing(true)
-    setRefreshStatus('')
-    try {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey }, { throwOnError: true }),
-        ...[['season-teams'], ['team-roster'], ['players', 'available'], ['division-games'], ['division-standings'], ['sport-statistics-configuration'], ['game-statistics']]
-          .map((key) => queryClient.invalidateQueries({ queryKey: key }, { throwOnError: true })),
-      ])
-      setRefreshStatus('Data refreshed.')
-    } catch (error) {
-      setRefreshStatus(`Refresh failed: ${errorMessage(error)}`)
-    } finally {
-      setRefreshing(false)
-    }
-  }
+  const { query, refreshing, refreshStatus, refreshData } = useSeasonWorkspace(seasonId, validId)
 
   if (!validId) return <p role="alert">Invalid season ID.</p>
   if (query.isPending) return <p>Loading season...</p>
@@ -164,7 +127,6 @@ function SeasonConfigurationPage() {
           {sport && division && section === 'teams' ? (
             <SeasonTeamsSection key={division.id} divisionAssignmentId={division.id}
               minimumRosterSize={division.minimum_roster_size} seasonStatus={configuration.season.season_status}
-              voterRequired={configuration.season.voter_required}
               registrationStartDate={configuration.season.registration_start_date}
               registrationEndDate={configuration.season.registration_end_date} isAdmin={isAdmin} isActive />
           ) : null}

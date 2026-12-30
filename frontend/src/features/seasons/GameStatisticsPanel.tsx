@@ -1,10 +1,8 @@
-import { useState } from 'react'
-import { AxiosError } from 'axios'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getGameStatistics, saveGameStatistics, type GameStatisticsInput, type StatisticType } from '../../shared/api/seasons'
+import { type StatisticType } from '../../shared/api/statistics'
 import SelectionTabs from '../../shared/components/SelectionTabs'
-import TableFilters, { emptyTableFilters, matchesTableFilters, type TableFilterColumn, type TableFilterState } from '../../shared/components/TableFilters'
-import { seasonDataStaleTime } from './queryOptions'
+import TableFilters, { emptyTableFilters, matchesTableFilters, type TableFilterColumn } from '../../shared/components/TableFilters'
+import { useGameStatistics } from './useGameStatistics'
+import PlayerTotalsRow from './PlayerTotalsRow'
 
 interface Props {
   gameId: number
@@ -34,94 +32,11 @@ function statisticsColumns(types: StatisticType[]): TableFilterColumn<Statistics
   ]
 }
 
-function statisticCents(raw: string | undefined, isScoring: boolean): bigint | null {
-  const match = raw?.trim().match(/^([+-]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))(?:e([+-]?\d+))?$/i)
-  if (!match) return null
-  const fraction = match[3] ?? match[4] ?? ''
-  let digits = `${match[2] ?? ''}${fraction}`.replace(/^0+/, '')
-  if (!digits) return 0n
-  if (isScoring && match[1] === '-') return null
-  const exponent = Number(match[5] ?? '0')
-  if (!Number.isSafeInteger(exponent)) return null
-  const shift = exponent - fraction.length + 2
-  if (shift < 0) {
-    const excess = -shift
-    if (excess > digits.length || !digits.endsWith('0'.repeat(excess))) return null
-    digits = digits.slice(0, -excess)
-  } else {
-    if (digits.length + shift > 10) return null
-    digits += '0'.repeat(shift)
-  }
-  const cents = BigInt(digits || '0')
-  if (cents > 9999999999n) return null
-  return match[1] === '-' ? -cents : cents
-}
-
-function PlayerTotalsRow({ players, types }: {
-  players: GameStatisticsInput['teams'][number]['players']
-  types: StatisticType[]
-}) {
-  return <tfoot><tr>
-    <th scope="row" colSpan={3}>Team totals</th>
-    {types.map((stat) => {
-      let total = 0n
-      let count = 0
-      let incomplete = false
-      for (const player of players) {
-        if (player.status === null) {
-          incomplete = true
-        } else if (player.status === 'PLAYED') {
-          const cents = statisticCents(player.values[String(stat.id)], stat.is_scoring)
-          if (cents === null) {
-            incomplete = true
-          } else {
-            total += cents
-            count += 1
-          }
-        }
-      }
-      const absolute = total < 0n ? -total : total
-      const fraction = (absolute % 100n).toString().padStart(2, '0').replace(/0+$/, '')
-      const formatted = `${total < 0n ? '-' : ''}${absolute / 100n}${fraction ? `.${fraction}` : ''}`
-      return <td key={stat.id}>{count ? formatted : '—'}{incomplete ? ' (partial)' : ''}</td>
-    })}
-  </tr></tfoot>
-}
-
 function GameStatisticsPanel({ gameId, homeTeamId, awayTeamId, canEdit, onEditingChange, onSaved }: Props) {
-  const client = useQueryClient()
-  const key = ['game-statistics', gameId] as const
-  const [open, setOpen] = useState(true)
-  const [draft, setDraft] = useState<GameStatisticsInput | null>(null)
-  const [selectedTeamId, setSelectedTeamId] = useState<number | null>(null)
-  const [validationError, setValidationError] = useState('')
-  const [tableFilters, setTableFilters] = useState<Record<string, TableFilterState>>({})
-  const [focusedPlayer, setFocusedPlayer] = useState<{ teamId: number; playerId: number } | null>(null)
-  const setTeamFilters = (filterKey: string, filters: TableFilterState) =>
-    setTableFilters((current) => ({ ...current, [filterKey]: filters }))
-  const query = useQuery({ queryKey: key, queryFn: () => getGameStatistics(gameId), enabled: open, staleTime: seasonDataStaleTime })
-  const save = useMutation({
-    mutationFn: (input: GameStatisticsInput) => saveGameStatistics(gameId, {
-      teams: input.teams.map((team) => ({
-        ...team,
-        players: team.players.map((player) => ({
-          ...player, values: Object.fromEntries(Object.entries(player.values).filter(([, value]) => value.trim() !== '')),
-        })),
-      })),
-    }),
-    onSuccess: async () => {
-      setDraft(null)
-      onEditingChange(false)
-      await Promise.all([
-        client.invalidateQueries({ queryKey: key }),
-        client.invalidateQueries({ queryKey: ['sport-statistics-configuration'] }),
-        onSaved(),
-      ])
-    },
-  })
-  const message = save.error instanceof AxiosError
-    ? (save.error.response?.data as { message?: string } | undefined)?.message ?? 'Could not save player statistics.'
-    : 'Could not save player statistics.'
+  const {
+    open, setOpen, draft, setDraft, selectedTeamId, setSelectedTeamId, validationError, setValidationError,
+    tableFilters, focusedPlayer, setFocusedPlayer, setTeamFilters, query, save, message,
+  } = useGameStatistics(gameId, onEditingChange, onSaved)
 
   return (
     <section>
